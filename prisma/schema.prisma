@@ -1035,6 +1035,11 @@ model Umk {
   periodeUmk        String   @map("Periode_umk")
   inputterId        String?  @map("inputter") // nullable juga
 
+  // Fitur Pengeluaran/Pemasukan berdasarkan UMK — nandain UMK ini udah
+  // didokumentasikan (bukti/laporan lengkap) atau belum. Default false
+  // buat UMK baru; data lama di-backfill true lewat migrasi data.
+  isDocumented Boolean @default(false)
+
   // Relasi opsional
   pic      Pegawai? @relation("UmkPic", fields: [picId], references: [id])
   inputter Pegawai? @relation("UmkInputter", fields: [inputterId], references: [id])

@@ -891,6 +891,7 @@ const createUmk = async (req, res) => {
       tglPenyerahanUang,
       realisasiUmk,
       ketUmk,
+      isDocumented,
     } = req.body;
 
     if (!noUmk) return res.status(400).json({ message: "No. UMK wajib diisi" });
@@ -925,6 +926,7 @@ const createUmk = async (req, res) => {
         ketUmk: ketUmk || null,
         periodeUmk: periode,
         inputterId: req.user.id,
+        isDocumented: Boolean(isDocumented),
       },
       include: {
         pic: { select: { id: true, nama: true } },
@@ -950,6 +952,7 @@ const updateUmk = async (req, res) => {
       tglPenyerahanUang,
       realisasiUmk,
       ketUmk,
+      isDocumented,
     } = req.body;
 
     const existing = await prisma.umk.findUnique({
@@ -983,6 +986,7 @@ const updateUmk = async (req, res) => {
         sisaUangUmk: sisa,
         ketUmk: ketUmk !== undefined ? ketUmk : existing.ketUmk,
         periodeUmk: periode,
+        isDocumented: isDocumented !== undefined ? Boolean(isDocumented) : existing.isDocumented,
       },
       include: {
         pic: { select: { id: true, nama: true } },
@@ -1315,6 +1319,71 @@ const createRequestKeuangan = async (req, res) => {
   }
 };
 
+// ─── UPDATE REQUEST — cuma boleh selagi PENDING ────────────────────
+// Yang udah APPROVED udah bikin jurnal (Fitur 2 auto-generate), jadi
+// gak boleh diedit lagi dari sini — bisa desync sama jurnal yang udah
+// keburu keposting. Yang REJECTED juga final, harus request baru.
+const updateRequestKeuangan = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { jenis, akunId, deskripsi, nominal, tanggal } = req.body;
+
+    const existing = await prisma.requestKeuangan.findUnique({ where: { id: parseInt(id) } });
+    if (!existing) return res.status(404).json({ message: "Request tidak ditemukan" });
+    if (existing.status !== "PENDING") {
+      return res.status(400).json({
+        message: `Request ini statusnya ${existing.status}, cuma request PENDING yang bisa diedit.`,
+      });
+    }
+
+    const jenisBaru = jenis || existing.jenis;
+    if (!JENIS_REQUEST_VALUES.includes(jenisBaru)) {
+      return res.status(400).json({
+        message: `Jenis wajib salah satu dari: ${JENIS_REQUEST_VALUES.join(", ")}`,
+      });
+    }
+    if (deskripsi !== undefined && !deskripsi) {
+      return res.status(400).json({ message: "Deskripsi wajib diisi" });
+    }
+    if (nominal !== undefined && Number(nominal) <= 0) {
+      return res.status(400).json({ message: "Nominal wajib diisi dan lebih dari 0" });
+    }
+
+    const akunIdBaru = akunId !== undefined ? (akunId ? parseInt(akunId) : null) : existing.akunId;
+    if (akunIdBaru) {
+      const akun = await prisma.akun.findUnique({ where: { id: akunIdBaru } });
+      if (!akun) return res.status(404).json({ message: "Akun tidak ditemukan" });
+      if (!akun.isActive) return res.status(400).json({ message: "Akun ini sudah nonaktif" });
+      const jenisAkunHarusnya = JENIS_REQUEST_TO_AKUN[jenisBaru];
+      if (akun.jenis !== jenisAkunHarusnya) {
+        return res.status(400).json({
+          message: `Akun untuk request ${jenisBaru} harus jenis ${jenisAkunHarusnya}`,
+        });
+      }
+    }
+
+    const buktiFile = req.file ? req.file.path : existing.buktiFile;
+
+    const data = await prisma.requestKeuangan.update({
+      where: { id: existing.id },
+      data: {
+        jenis: jenisBaru,
+        akunId: akunIdBaru,
+        deskripsi: deskripsi !== undefined ? deskripsi : existing.deskripsi,
+        nominal: nominal !== undefined ? Number(nominal) : existing.nominal,
+        tanggal: tanggal !== undefined ? new Date(tanggal) : existing.tanggal,
+        buktiFile,
+      },
+      include: REQUEST_KEUANGAN_INCLUDE,
+    });
+
+    return res.status(200).json({ message: "Request berhasil diperbarui", data });
+  } catch (error) {
+    console.error("[updateRequestKeuangan error]", error);
+    return res.status(500).json({ message: "Terjadi kesalahan server." });
+  }
+};
+
 // ─── GET LIST REQUEST (filter status & jenis) ──────────────────────
 const getRequestKeuanganList = async (req, res) => {
   try {
@@ -1530,6 +1599,7 @@ module.exports = {
   toggleAkunStatus,
 
   createRequestKeuangan,
+  updateRequestKeuangan,
   getRequestKeuanganList,
   getRequestKeuanganById,
   approveRequestKeuangan,

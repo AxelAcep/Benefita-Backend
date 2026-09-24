@@ -7,6 +7,7 @@
 const {
   prisma,
   mutasiBersih,
+  toPeriode,
   validasiBarisJurnal,
   createJurnalTransaksi,
 } = require("../services/jurnal.service");
@@ -69,6 +70,77 @@ const createJurnal = async (req, res) => {
     return res.status(201).json({ message: "Jurnal berhasil disimpan", data: transaksi });
   } catch (error) {
     console.error("[createJurnal error]", error);
+    return res.status(500).json({ message: error.message || "Terjadi kesalahan server." });
+  }
+};
+
+/**
+ * UPDATE — cuma buat jurnal sumber MANUAL (yang dibuat langsung lewat
+ * Fitur 2). Jurnal sumber REQUEST_KEUANGAN sengaja gak boleh diedit dari
+ * sini karena harus tetep sinkron sama RequestKeuangan-nya (edit lewat
+ * Pengeluaran & Pemasukan). Baris lama dihapus & diganti baris baru
+ * (bukan di-diff) — lebih simpel & aman buat re-validasi balance.
+ */
+const updateJurnal = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { tanggal, deskripsi, mode, baris } = req.body;
+
+    const existing = await prisma.jurnalTransaksi.findUnique({ where: { id: parseInt(id) } });
+    if (!existing) return res.status(404).json({ message: "Jurnal tidak ditemukan" });
+    if (existing.sumber !== "MANUAL") {
+      return res.status(400).json({
+        message: `Jurnal ini sumbernya ${existing.sumber}, cuma bisa diedit lewat fitur asalnya (bukan dari Jurnal Keuangan langsung).`,
+      });
+    }
+
+    if (!tanggal) return res.status(400).json({ message: "Tanggal wajib diisi" });
+    if (!deskripsi) return res.status(400).json({ message: "Deskripsi wajib diisi" });
+
+    const validasi = validasiBarisJurnal(baris);
+    if (!validasi.valid) {
+      return res.status(400).json({ message: validasi.message });
+    }
+
+    const akunIds = [...new Set(baris.map((b) => parseInt(b.akunId)))];
+    const akunList = await prisma.akun.findMany({ where: { id: { in: akunIds } } });
+    if (akunList.length !== akunIds.length) {
+      return res.status(404).json({ message: "Ada akun yang gak ditemukan" });
+    }
+    const nonAktif = akunList.find((a) => !a.isActive);
+    if (nonAktif) {
+      return res.status(400).json({ message: `Akun "${nonAktif.nama}" sudah nonaktif` });
+    }
+
+    const tanggalDate = new Date(tanggal);
+    const periode = toPeriode(tanggalDate);
+
+    const transaksi = await prisma.$transaction(async (tx) => {
+      await tx.jurnalBaris.deleteMany({ where: { transaksiId: existing.id } });
+      return tx.jurnalTransaksi.update({
+        where: { id: existing.id },
+        data: {
+          tanggal: tanggalDate,
+          deskripsi,
+          mode: mode === "ADVANCED" ? "ADVANCED" : "SIMPLE",
+          totalNominal: validasi.totalDebit,
+          periode,
+          baris: {
+            create: baris.map((b) => ({
+              akunId: parseInt(b.akunId),
+              debit: Number(b.debit || 0),
+              kredit: Number(b.kredit || 0),
+              keterangan: b.keterangan || null,
+            })),
+          },
+        },
+        include: JURNAL_INCLUDE,
+      });
+    });
+
+    return res.status(200).json({ message: "Jurnal berhasil diperbarui", data: transaksi });
+  } catch (error) {
+    console.error("[updateJurnal error]", error);
     return res.status(500).json({ message: error.message || "Terjadi kesalahan server." });
   }
 };
@@ -219,10 +291,16 @@ const getBukuBesarAkun = async (req, res) => {
  */
 const getBukuBesarRingkasan = async (req, res) => {
   try {
-    const { jenis, startDate, endDate } = req.query;
+    const { jenis, startDate, endDate, search } = req.query;
 
     const akunWhere = { isActive: true };
     if (jenis) akunWhere.jenis = jenis;
+    if (search) {
+      akunWhere.OR = [
+        { nama: { contains: search, mode: "insensitive" } },
+        { kode: { contains: search, mode: "insensitive" } },
+      ];
+    }
 
     const akunList = await prisma.akun.findMany({ where: akunWhere, orderBy: [{ jenis: "asc" }, { nama: "asc" }] });
 
@@ -478,7 +556,7 @@ const getNeracaSnapshot = async (req, res) => {
 // FITUR 6 — KAS & BANK (versi simpel Buku Besar, khusus akun isKasBank)
 // ─────────────────────────────────────────────
 
-async function computeKasBank(startDate, endDate) {
+async function computeKasBank(startDate, endDate, search) {
     const tanggalFilter =
       startDate || endDate
         ? {
@@ -489,8 +567,16 @@ async function computeKasBank(startDate, endDate) {
           }
         : {};
 
+    const akunWhere = { isKasBank: true, isActive: true };
+    if (search) {
+      akunWhere.OR = [
+        { nama: { contains: search, mode: "insensitive" } },
+        { kode: { contains: search, mode: "insensitive" } },
+      ];
+    }
+
     const akunList = await prisma.akun.findMany({
-      where: { isKasBank: true, isActive: true },
+      where: akunWhere,
       orderBy: { nama: "asc" },
     });
 
@@ -541,8 +627,8 @@ async function computeKasBank(startDate, endDate) {
 
 const getKasBank = async (req, res) => {
   try {
-    const { startDate, endDate } = req.query;
-    const data = await computeKasBank(startDate, endDate);
+    const { startDate, endDate, search } = req.query;
+    const data = await computeKasBank(startDate, endDate, search);
     return res.status(200).json({ data });
   } catch (error) {
     console.error("[getKasBank error]", error);
@@ -796,6 +882,7 @@ const exportKasBankPdf = async (req, res) => {
 
 module.exports = {
   createJurnal,
+  updateJurnal,
   getJurnalList,
   getJurnalById,
 

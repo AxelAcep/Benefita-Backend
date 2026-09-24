@@ -27,6 +27,7 @@ const {
   toggleAkunStatus,
 
   createRequestKeuangan,
+  updateRequestKeuangan,
   getRequestKeuanganList,
   getRequestKeuanganById,
   approveRequestKeuangan,
@@ -73,6 +74,12 @@ router.post(
 );
 router.get("/request-keuangan", authMiddleware, getRequestKeuanganList);
 router.get("/request-keuangan/:id", authMiddleware, getRequestKeuanganById);
+router.put(
+  "/request-keuangan/:id",
+  authMiddleware,
+  uploadRequestKeuangan.single("buktiFile"),
+  updateRequestKeuangan,
+);
 router.patch(
   "/request-keuangan/:id/approve",
   authMiddleware,

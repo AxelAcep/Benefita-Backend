@@ -3,6 +3,7 @@ const router = express.Router();
 const { authMiddleware, authorizeRole } = require("../middlewares/auth.middleware");
 const {
   createJurnal,
+  updateJurnal,
   getJurnalList,
   getJurnalById,
 
@@ -28,6 +29,7 @@ const FINANCE_ROLES = ["FINANCE", "SUPER_ADMIN"];
 // Fitur 2 — Jurnal Keuangan
 router.post("/", authMiddleware, authorizeRole(...FINANCE_ROLES), createJurnal);
 router.get("/", authMiddleware, getJurnalList);
+router.put("/:id", authMiddleware, authorizeRole(...FINANCE_ROLES), updateJurnal);
 
 // PENTING: semua route literal 1-segmen (kas-bank, dst) WAJIB didaftarin
 // SEBELUM "/:id" — kalau kebalik, Express bakal treat "kas-bank" sebagai
