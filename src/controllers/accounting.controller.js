@@ -832,6 +832,8 @@ const getUmk = async (req, res) => {
 
     const where = { ...dateFilter };
     if (picId) where.picId = picId;
+    if (req.query.isDocumented === "true") where.isDocumented = true;
+    if (req.query.isDocumented === "false") where.isDocumented = false;
     if (search) {
       where.OR = [
         { noUmk: { contains: search } },
