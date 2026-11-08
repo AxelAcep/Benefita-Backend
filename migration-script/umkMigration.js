@@ -1,4 +1,4 @@
-const mysql = require("mysql2/promise");
+const mysql = require("./lib/mysql-dump");
 const { PrismaClient } = require("@prisma/client");
 
 const prisma = new PrismaClient();
@@ -11,41 +11,11 @@ const mysqlConfig = {
   database: "benefita",
 };
 
-// Default pegawai (Nanang Santoso)
-const DEFAULT_PEGAWAI_ID = "cmqs4gak60006jcd0m2yt7ric";
-
-// ─── Mapping nama pegawai → id ──────────────────────────────
-const PEGAWAI_MAP = {
-  Amelia: "cmqs4v455000ujcqgqrso300g",
-  ARIEPH: "cmq67px7v0008jc4wr1hcindk",
-  ASMELDI: "cmqs4v42v000fjcqg281l8qc4",
-  DEWI: "cmq66v8d30003jc78r7p2h35d",
-  DIAN: "cmqs4gakj000fjcd0pnbh5kpw",
-  DODY: "cmqs4v43g000jjcqg5gvpx40d",
-  EKHO: "cmqs4v435000hjcqg4cotxent",
-  Endang: "cmqs4gamg001ijcd0rv0suu5j",
-  ENI: "cmq67qist000cjc4wq0nz96c3",
-  GHIFARI: "cmqs4gaoy0039jcd0etxcvgqn",
-  HABIBIE: "cmqs4ganl0026jcd0cg46nb6e",
-  HERLINA: "cmqs4gakb0009jcd0wrpu7n4l",
-  IQBAL: "cmqs4v445000ojcqgkxn4xmgd",
-  LELEN: "cmqs4gala000ujcd0i3glommm",
-  LIANA: "cmqs4v4780016jcqg56wljage",
-  MARWATI: "cmqs4v40n0001jcqgdsnit2bq",
-  MULYADI: "cmqs4gako000ijcd0fugwthx7",
-  NANANG: "cmq67m7fm0000jc4wafuhw4j6",
-  NANDIK: "cmqs4v43m000kjcqgwsli3jig",
-  RESTU: "cmqs4v44w000tjcqguswk6f3d",
-  RIFQI: "cmqs4gapp003ujcd02t2lxk43",
-  RIZKI: "cmqs4v440000njcqgaqc910m5",
-  SALMAN: "cmqs494lk000yjct8rglynesq",
-  SYLVA: "cmq67eg2w0023jc1cq2v2qets",
-  WIDIA: "cmqs4v485001djcqg3x63rbg1",
-  WULAN: "cmq67bagu001rjc1chivx3ch4",
-  YANI: "cmqs4ganl0026jcd0cg46nb6e",
-  YOGI: "cmqs4v44d000pjcqgfj3caqjy",
-  ZIRAH: "cmq67feia0027jc1chy4j53k6",
-};
+// Default pegawai (Nanang Santoso) + mapping nama/kode → id, diisi di main()
+// lewat buildPegawaiResolver (cuid DB lama gak berlaku di DB baru).
+const { buildPegawaiResolver } = require("./lib/pegawai");
+let DEFAULT_PEGAWAI_ID = null;
+let resolver = null;
 
 // ─── Helper ──────────────────────────────────────────────────
 function safeDate(val) {
@@ -69,13 +39,15 @@ function safeString(val) {
 
 function mapPegawai(nama) {
   if (!nama) return null;
-  const trimmed = nama.trim();
-  return PEGAWAI_MAP[trimmed] || null;
+  return resolver.resolve(nama);
 }
 
 // ─── Main Migration ───────────────────────────────────────────
 async function main() {
   const conn = await mysql.createConnection(mysqlConfig);
+
+  resolver = await buildPegawaiResolver(prisma);
+  DEFAULT_PEGAWAI_ID = resolver.defaultId;
 
   console.log("🧹 Truncating umk...");
   await prisma.umk.deleteMany({});

@@ -1,4 +1,4 @@
-const mysql = require("mysql2/promise");
+const mysql = require("./lib/mysql-dump");
 const { PrismaClient } = require("@prisma/client");
 
 const prisma = new PrismaClient();
@@ -11,7 +11,7 @@ const mysqlConfig = {
   database: "benefita",
 };
 
-const DEFAULT_PEGAWAI_ID = "cmqs4gak60006jcd0m2yt7ric"; // Nanang Santoso
+const { buildPegawaiResolver } = require("./lib/pegawai");
 
 function safeDate(val) {
   if (!val) return null;
@@ -37,6 +37,7 @@ function mapStatus(val) {
 
 async function main() {
   const conn = await mysql.createConnection(mysqlConfig);
+  const { defaultId: DEFAULT_PEGAWAI_ID } = await buildPegawaiResolver(prisma); // Nanang Santoso
 
   console.log("🧹 Truncating peserta_training...");
   await prisma.pesertaTraining.deleteMany({});

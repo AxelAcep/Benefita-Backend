@@ -1,4 +1,4 @@
-const mysql = require("mysql2/promise");
+const mysql = require("./lib/mysql-dump");
 const { PrismaClient } = require("@prisma/client");
 
 const prisma = new PrismaClient();
@@ -11,7 +11,7 @@ const mysqlConfig = {
   database: "benefita",
 };
 
-const DEFAULT_PEGAWAI_ID = "cmqs4gak60006jcd0m2yt7ric"; // Nanang Santoso
+const { buildPegawaiResolver } = require("./lib/pegawai");
 
 const PEGAWAI_KODE_MAP = {
   ENI: "Eni Endri Yeni",
@@ -72,6 +72,8 @@ function safeInt(val) {
 
 async function main() {
   const conn = await mysql.createConnection(mysqlConfig);
+  const resolver = await buildPegawaiResolver(prisma);
+  const DEFAULT_PEGAWAI_ID = resolver.defaultId; // Nanang Santoso
 
   console.log("🧹 Truncating peserta_training...");
   await prisma.pesertaTraining.deleteMany({});
@@ -86,18 +88,16 @@ async function main() {
     pegawaiByNama[p.nama] = p.id;
   }
 
-  function resolvePegawaiId(kode) {
-    if (!kode) return DEFAULT_PEGAWAI_ID;
-    const nama = PEGAWAI_KODE_MAP[kode.trim().toUpperCase()];
-    if (!nama) return DEFAULT_PEGAWAI_ID;
-    return pegawaiByNama[nama] ?? DEFAULT_PEGAWAI_ID;
-  }
-
   function resolvePegawaiIdNullable(kode) {
     if (!kode) return null;
     const nama = PEGAWAI_KODE_MAP[kode.trim().toUpperCase()];
-    if (!nama) return null;
-    return pegawaiByNama[nama] ?? null;
+    // Nama di PEGAWAI_KODE_MAP diutamakan; kalau gak ketemu, fallback ke
+    // lookup lewat tabuser (UserId/UserName) biar kode baru tetap kebaca.
+    return (nama ? pegawaiByNama[nama] : null) ?? resolver.resolve(kode);
+  }
+
+  function resolvePegawaiId(kode) {
+    return resolvePegawaiIdNullable(kode) ?? DEFAULT_PEGAWAI_ID;
   }
 
   console.log("Fetching data from MySQL...");

@@ -1,0 +1,1137 @@
+[
+  {
+    "kode": "1.1001",
+    "nama": "Buku Kas IDR",
+    "jenis": "ASET",
+    "kategori": "KAS_BANK",
+    "grupBeban": null,
+    "isKasBank": true,
+    "saldoAwal": 264773866
+  },
+  {
+    "kode": "1.1002",
+    "nama": "Buku Kas USD",
+    "jenis": "ASET",
+    "kategori": "KAS_BANK",
+    "grupBeban": null,
+    "isKasBank": true,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "1.2001",
+    "nama": "Bank Mandiri Pancoran",
+    "jenis": "ASET",
+    "kategori": "KAS_BANK",
+    "grupBeban": null,
+    "isKasBank": true,
+    "saldoAwal": 40109970
+  },
+  {
+    "kode": "1.2002",
+    "nama": "Bank Mandiri Cikarang",
+    "jenis": "ASET",
+    "kategori": "KAS_BANK",
+    "grupBeban": null,
+    "isKasBank": true,
+    "saldoAwal": 58619704
+  },
+  {
+    "kode": "1.2003",
+    "nama": "Bank Permata",
+    "jenis": "ASET",
+    "kategori": "KAS_BANK",
+    "grupBeban": null,
+    "isKasBank": true,
+    "saldoAwal": 325517055
+  },
+  {
+    "kode": "1.2011",
+    "nama": "Deposito (IDR)",
+    "jenis": "ASET",
+    "kategori": "KAS_BANK",
+    "grupBeban": null,
+    "isKasBank": true,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "1.2012",
+    "nama": "Deposito (USD)",
+    "jenis": "ASET",
+    "kategori": "KAS_BANK",
+    "grupBeban": null,
+    "isKasBank": true,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "1.3001",
+    "nama": "Tagihan Tahun 2022",
+    "jenis": "ASET",
+    "kategori": "PIUTANG_USAHA",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 38955000
+  },
+  {
+    "kode": "1.3002",
+    "nama": "Tagihan Tahun 2023",
+    "jenis": "ASET",
+    "kategori": "PIUTANG_USAHA",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 33700000
+  },
+  {
+    "kode": "1.3003",
+    "nama": "Tagihan Tahun 2024",
+    "jenis": "ASET",
+    "kategori": "PIUTANG_USAHA",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 1208509000
+  },
+  {
+    "kode": "1.3004",
+    "nama": "Tagihan Tahun 2025",
+    "jenis": "ASET",
+    "kategori": "PIUTANG_USAHA",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "1.3998",
+    "nama": "Piutang Usaha Lain-Lain",
+    "jenis": "ASET",
+    "kategori": "PIUTANG_USAHA",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "1.3999",
+    "nama": "Selisih Kurs Piutang",
+    "jenis": "ASET",
+    "kategori": "PIUTANG_USAHA",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "1.4001",
+    "nama": "Piutang Pemegang Saham",
+    "jenis": "ASET",
+    "kategori": "PIUTANG_LAINNYA",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "1.4002",
+    "nama": "Piutang Pinjaman Karyawan",
+    "jenis": "ASET",
+    "kategori": "PIUTANG_LAINNYA",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "1.4003",
+    "nama": "Piutang Lain-Lain",
+    "jenis": "ASET",
+    "kategori": "PIUTANG_LAINNYA",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "1.5001",
+    "nama": "Uang Muka Reguler",
+    "jenis": "ASET",
+    "kategori": "AKTIVA_LANCAR_LAINNYA",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "1.5002",
+    "nama": "Uang Muka Perjalanan Dinas",
+    "jenis": "ASET",
+    "kategori": "AKTIVA_LANCAR_LAINNYA",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "1.5003",
+    "nama": "Uang Muka Pembelian Barang",
+    "jenis": "ASET",
+    "kategori": "UANG_MUKA",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "1.6001",
+    "nama": "Persediaan Barang Dagang",
+    "jenis": "ASET",
+    "kategori": "PERSEDIAAN",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "1.7001",
+    "nama": "Asuransi Dibayar Dimuka",
+    "jenis": "ASET",
+    "kategori": "BEBAN_DIBAYAR_DIMUKA",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "1.7002",
+    "nama": "Piutang PPN WAPU",
+    "jenis": "ASET",
+    "kategori": "BEBAN_DIBAYAR_DIMUKA",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "1.7003",
+    "nama": "PPh Pasal 22 Dibayar Dimuka",
+    "jenis": "ASET",
+    "kategori": "BEBAN_DIBAYAR_DIMUKA",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "1.7004",
+    "nama": "PPh Pasal 23 Dibayar Dimuka",
+    "jenis": "ASET",
+    "kategori": "BEBAN_DIBAYAR_DIMUKA",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "1.7005",
+    "nama": "PPh Pasal 25 Dibayar Dimuka",
+    "jenis": "ASET",
+    "kategori": "BEBAN_DIBAYAR_DIMUKA",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "1.7006",
+    "nama": "PPh Pasal 29 Dibayar Dimuka",
+    "jenis": "ASET",
+    "kategori": "BEBAN_DIBAYAR_DIMUKA",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "1.7007",
+    "nama": "Beban Dibayar Dimuka Lainnya",
+    "jenis": "ASET",
+    "kategori": "BEBAN_DIBAYAR_DIMUKA",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "1.8001",
+    "nama": "Tanah",
+    "jenis": "ASET",
+    "kategori": "AKTIVA_TETAP",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "1.8002",
+    "nama": "Bangunan",
+    "jenis": "ASET",
+    "kategori": "AKTIVA_TETAP",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "1.8003",
+    "nama": "Kendaraan",
+    "jenis": "ASET",
+    "kategori": "AKTIVA_TETAP",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 2245925000
+  },
+  {
+    "kode": "1.8004",
+    "nama": "Perabotan Kantor",
+    "jenis": "ASET",
+    "kategori": "AKTIVA_TETAP",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "1.8005",
+    "nama": "Peralatan Kantor",
+    "jenis": "ASET",
+    "kategori": "AKTIVA_TETAP",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 817206784
+  },
+  {
+    "kode": "1.8006",
+    "nama": "Peralatan Proyek",
+    "jenis": "ASET",
+    "kategori": "AKTIVA_TETAP",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 615781839
+  },
+  {
+    "kode": "1.9001",
+    "nama": "Akumulasi Penyusutan Bangunan",
+    "jenis": "ASET",
+    "kategori": "AKUMULASI_PENYUSUTAN",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "1.9002",
+    "nama": "Akumulasi Penyusutan Kendaraan",
+    "jenis": "ASET",
+    "kategori": "AKUMULASI_PENYUSUTAN",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": -1341309896
+  },
+  {
+    "kode": "1.9003",
+    "nama": "Akumulasi Penyusutan Perabotan Kantor",
+    "jenis": "ASET",
+    "kategori": "AKUMULASI_PENYUSUTAN",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "1.9004",
+    "nama": "Akumulasi Penyusutan Peralatan Kantor",
+    "jenis": "ASET",
+    "kategori": "AKUMULASI_PENYUSUTAN",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": -591721131
+  },
+  {
+    "kode": "1.9005",
+    "nama": "Akumulasi Penyusutan Peralatan Proyek",
+    "jenis": "ASET",
+    "kategori": "AKUMULASI_PENYUSUTAN",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": -567018555
+  },
+  {
+    "kode": "1.1101",
+    "nama": "Tanah",
+    "jenis": "ASET",
+    "kategori": "AKTIVA_TETAP",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "1.1102",
+    "nama": "Bangunan",
+    "jenis": "ASET",
+    "kategori": "AKTIVA_TETAP",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "1.1103",
+    "nama": "Kendaraan",
+    "jenis": "ASET",
+    "kategori": "AKTIVA_TETAP",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "1.1104",
+    "nama": "Perabotan Kantor",
+    "jenis": "ASET",
+    "kategori": "AKTIVA_TETAP",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "1.1105",
+    "nama": "Peralatan Kantor",
+    "jenis": "ASET",
+    "kategori": "AKTIVA_TETAP",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "1.1106",
+    "nama": "Peralatan Gudang",
+    "jenis": "ASET",
+    "kategori": "AKTIVA_TETAP",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "1.1201",
+    "nama": "Aset Pajak Tangguhan",
+    "jenis": "ASET",
+    "kategori": "AKTIVA_TIDAK_LANCAR_LAINNYA",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0,
+    "catatan": "kode bentrok di sheet TB, dinomori ulang"
+  },
+  {
+    "kode": "2.1999",
+    "nama": "Hutang Usaha Dalam Negeri Lainnya",
+    "jenis": "LIABILITAS",
+    "kategori": "HUTANG_USAHA",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "2.2999",
+    "nama": "Hutang Usaha Luar Negeri Lainnya",
+    "jenis": "LIABILITAS",
+    "kategori": "HUTANG_USAHA",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "2.3001",
+    "nama": "Uang Muka Pendapatan",
+    "jenis": "LIABILITAS",
+    "kategori": "HUTANG_LANCAR",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "2.3002",
+    "nama": "BPJS Tenaga Kerja",
+    "jenis": "LIABILITAS",
+    "kategori": "HUTANG_LANCAR",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 5161880
+  },
+  {
+    "kode": "2.3003",
+    "nama": "BPJS Kesehatan",
+    "jenis": "LIABILITAS",
+    "kategori": "HUTANG_LANCAR",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "2.3004",
+    "nama": "Ekspedisi",
+    "jenis": "LIABILITAS",
+    "kategori": "HUTANG_LANCAR",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "2.3999",
+    "nama": "Hutang Lain-Lain",
+    "jenis": "LIABILITAS",
+    "kategori": "HUTANG_LANCAR",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "2.4001",
+    "nama": "Hutang Biaya",
+    "jenis": "LIABILITAS",
+    "kategori": "HUTANG_BIAYA",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "2.4002",
+    "nama": "Hutang PPh Pasal 21",
+    "jenis": "LIABILITAS",
+    "kategori": "HUTANG_PAJAK",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 52321304
+  },
+  {
+    "kode": "2.4003",
+    "nama": "Hutang PPh Pasal 23",
+    "jenis": "LIABILITAS",
+    "kategori": "HUTANG_PAJAK",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "2.4004",
+    "nama": "Hutang PPh Pasal 25",
+    "jenis": "LIABILITAS",
+    "kategori": "HUTANG_PAJAK",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 283544
+  },
+  {
+    "kode": "2.4005",
+    "nama": "Hutang PPh Final",
+    "jenis": "LIABILITAS",
+    "kategori": "HUTANG_PAJAK",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "2.4006",
+    "nama": "Hutang PPh Pasal 29",
+    "jenis": "LIABILITAS",
+    "kategori": "HUTANG_PAJAK",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 19857765
+  },
+  {
+    "kode": "2.5001",
+    "nama": "Provisi Pajak Penghasilan",
+    "jenis": "LIABILITAS",
+    "kategori": "CADANGAN_PROVISI",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "2.5002",
+    "nama": "Provisi Biaya",
+    "jenis": "LIABILITAS",
+    "kategori": "CADANGAN_PROVISI",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "2.5003",
+    "nama": "Provisi Piutang Tak Tertagih",
+    "jenis": "LIABILITAS",
+    "kategori": "CADANGAN_PROVISI",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "2.5004",
+    "nama": "Provisi Penurunan Nilai Persediaan",
+    "jenis": "LIABILITAS",
+    "kategori": "CADANGAN_PROVISI",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "2.5005",
+    "nama": "Provisi Pensiun",
+    "jenis": "LIABILITAS",
+    "kategori": "CADANGAN_PROVISI",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "2.6001",
+    "nama": "Hutang PPN Keluaran",
+    "jenis": "LIABILITAS",
+    "kategori": "HUTANG_PAJAK",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "2.6002",
+    "nama": "Hutang PPN Keluaran (WAPU)",
+    "jenis": "LIABILITAS",
+    "kategori": "HUTANG_PAJAK",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "2.6003",
+    "nama": "PPN Masukan (Impor)",
+    "jenis": "LIABILITAS",
+    "kategori": "HUTANG_PAJAK",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "2.6004",
+    "nama": "PPN Masukan (Lokal)",
+    "jenis": "LIABILITAS",
+    "kategori": "HUTANG_PAJAK",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "2.7001",
+    "nama": "Hutang ke Pemegang Saham",
+    "jenis": "LIABILITAS",
+    "kategori": "HUTANG_JANGKA_PANJANG",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "2.7002",
+    "nama": "Hutang Jangka Panjang Lainnya",
+    "jenis": "LIABILITAS",
+    "kategori": "HUTANG_JANGKA_PANJANG",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "2.8001",
+    "nama": "Hutang Dividen",
+    "jenis": "LIABILITAS",
+    "kategori": "HUTANG_BIAYA",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "3.1001",
+    "nama": "Laba (Rugi) Tahun-Tahun Sebelumnya",
+    "jenis": "MODAL",
+    "kategori": "MODAL_AKUN",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 2071424143
+  },
+  {
+    "kode": "3.1002",
+    "nama": "Laba (Rugi) Tahun Berjalan",
+    "jenis": "MODAL",
+    "kategori": "MODAL_AKUN",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "3.2001",
+    "nama": "Modal Dasar",
+    "jenis": "MODAL",
+    "kategori": "MODAL_AKUN",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 1000000000
+  },
+  {
+    "kode": "3.2002",
+    "nama": "Tambahan Modal",
+    "jenis": "MODAL",
+    "kategori": "MODAL_AKUN",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "3.2003",
+    "nama": "Pembagian Dividen",
+    "jenis": "MODAL",
+    "kategori": "MODAL_AKUN",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "3.3001",
+    "nama": "Akun Sementara",
+    "jenis": "MODAL",
+    "kategori": "MODAL_AKUN",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "4.1001",
+    "nama": "Pendapatan Usaha",
+    "jenis": "PENDAPATAN",
+    "kategori": "PENDAPATAN_USAHA",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "4.1002",
+    "nama": "Retur Pendapatan Usaha",
+    "jenis": "PENDAPATAN",
+    "kategori": "PENDAPATAN_USAHA",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "5.1001",
+    "nama": "Upah & Imbalan Lainnya",
+    "jenis": "BEBAN",
+    "kategori": "HARGA_POKOK_JASA",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "5.1002",
+    "nama": "Biaya Jasa Ujian/Sertifikasi",
+    "jenis": "BEBAN",
+    "kategori": "HARGA_POKOK_JASA",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "5.1003",
+    "nama": "Biaya Paket Meeting Hotel",
+    "jenis": "BEBAN",
+    "kategori": "HARGA_POKOK_JASA",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "5.1004",
+    "nama": "Biaya Kunjungan/Survey/Perjalanan Dinas",
+    "jenis": "BEBAN",
+    "kategori": "HARGA_POKOK_JASA",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "5.1005",
+    "nama": "Biaya Lunch & Snack",
+    "jenis": "BEBAN",
+    "kategori": "HARGA_POKOK_JASA",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "5.1006",
+    "nama": "Biaya Perlengkapan",
+    "jenis": "BEBAN",
+    "kategori": "HARGA_POKOK_JASA",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "5.1007",
+    "nama": "Biaya Souvenir",
+    "jenis": "BEBAN",
+    "kategori": "HARGA_POKOK_JASA",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "5.1008",
+    "nama": "Biaya Hotel dan Akomodasi",
+    "jenis": "BEBAN",
+    "kategori": "HARGA_POKOK_JASA",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "6.1001",
+    "nama": "Biaya Gaji",
+    "jenis": "BEBAN",
+    "kategori": "BEBAN_ADMINISTRASI",
+    "grupBeban": "Gaji, Tunjangan, Bonus, Honorarium, THR, dsb",
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "6.1002",
+    "nama": "THR/Bonus",
+    "jenis": "BEBAN",
+    "kategori": "BEBAN_ADMINISTRASI",
+    "grupBeban": "Gaji, Tunjangan, Bonus, Honorarium, THR, dsb",
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "6.1003",
+    "nama": "Tunjangan Natura",
+    "jenis": "BEBAN",
+    "kategori": "BEBAN_ADMINISTRASI",
+    "grupBeban": "Gaji, Tunjangan, Bonus, Honorarium, THR, dsb",
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "6.1004",
+    "nama": "BBM/Tol/Parkir/E-Money/dll",
+    "jenis": "BEBAN",
+    "kategori": "BEBAN_ADMINISTRASI",
+    "grupBeban": "Biaya Kendaraan",
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "6.1005",
+    "nama": "Maintenance Kendaraan",
+    "jenis": "BEBAN",
+    "kategori": "BEBAN_ADMINISTRASI",
+    "grupBeban": "Biaya Kendaraan",
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "6.1006",
+    "nama": "STNK/KIR & Lainnya",
+    "jenis": "BEBAN",
+    "kategori": "BEBAN_ADMINISTRASI",
+    "grupBeban": "Biaya Kendaraan",
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "6.1007",
+    "nama": "Transport Lokal",
+    "jenis": "BEBAN",
+    "kategori": "BEBAN_PENJUALAN",
+    "grupBeban": "Biaya Perjalanan Dinas",
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "6.1008",
+    "nama": "Biaya Pengiriman Dokumen/Barang",
+    "jenis": "BEBAN",
+    "kategori": "BEBAN_ADMINISTRASI",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "6.1009",
+    "nama": "Tiket & Lainnya",
+    "jenis": "BEBAN",
+    "kategori": "BEBAN_PENJUALAN",
+    "grupBeban": "Biaya Perjalanan Dinas",
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "6.1010",
+    "nama": "Biaya Penyusutan Kendaraan",
+    "jenis": "BEBAN",
+    "kategori": "BEBAN_PENJUALAN",
+    "grupBeban": "Biaya Penyusutan Aktiva Tetap",
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "6.1011",
+    "nama": "Biaya Penyusutan Peralatan Kantor",
+    "jenis": "BEBAN",
+    "kategori": "BEBAN_ADMINISTRASI",
+    "grupBeban": "Biaya Penyusutan Aktiva Tetap",
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "6.1012",
+    "nama": "Biaya Penyusutan Peralatan Proyek",
+    "jenis": "BEBAN",
+    "kategori": "BEBAN_PENJUALAN",
+    "grupBeban": "Biaya Penyusutan Aktiva Tetap",
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "6.1013",
+    "nama": "Biaya Sewa Bangunan",
+    "jenis": "BEBAN",
+    "kategori": "BEBAN_ADMINISTRASI",
+    "grupBeban": "Biaya Sewa",
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "6.1014",
+    "nama": "Biaya Sewa Lainnya",
+    "jenis": "BEBAN",
+    "kategori": "BEBAN_ADMINISTRASI",
+    "grupBeban": "Biaya Sewa",
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "6.1015",
+    "nama": "Biaya Sehubungan dengan Jasa",
+    "jenis": "BEBAN",
+    "kategori": "BEBAN_ADMINISTRASI",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "6.1016",
+    "nama": "Biaya Komisi",
+    "jenis": "BEBAN",
+    "kategori": "BEBAN_PENJUALAN",
+    "grupBeban": "Biaya Marketing (Komisi, Promosi)",
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "6.1017",
+    "nama": "Biaya Kunjungan kepada Pelanggan",
+    "jenis": "BEBAN",
+    "kategori": "BEBAN_PENJUALAN",
+    "grupBeban": "Biaya Perjalanan Dinas",
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "6.1018",
+    "nama": "Biaya Pembuatan Brosur/Kalender",
+    "jenis": "BEBAN",
+    "kategori": "BEBAN_PENJUALAN",
+    "grupBeban": "Biaya Marketing (Komisi, Promosi)",
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "6.1019",
+    "nama": "Biaya Konsultan",
+    "jenis": "BEBAN",
+    "kategori": "BEBAN_PENJUALAN",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "6.1020",
+    "nama": "Biaya Listrik & Air",
+    "jenis": "BEBAN",
+    "kategori": "BEBAN_ADMINISTRASI",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "6.1021",
+    "nama": "Biaya Telepon/Internet/Zoom",
+    "jenis": "BEBAN",
+    "kategori": "BEBAN_ADMINISTRASI",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "6.1022",
+    "nama": "Biaya Stationary & Materai",
+    "jenis": "BEBAN",
+    "kategori": "BEBAN_ADMINISTRASI",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "6.1023",
+    "nama": "Biaya Foto Copy/Cetak/Jilid",
+    "jenis": "BEBAN",
+    "kategori": "BEBAN_ADMINISTRASI",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "6.1024",
+    "nama": "Biaya Membership/Langganan",
+    "jenis": "BEBAN",
+    "kategori": "BEBAN_PENJUALAN",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "6.1025",
+    "nama": "Biaya Konsumsi/Pantry",
+    "jenis": "BEBAN",
+    "kategori": "BEBAN_ADMINISTRASI",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "6.1026",
+    "nama": "Biaya Umum Kantor",
+    "jenis": "BEBAN",
+    "kategori": "BEBAN_ADMINISTRASI",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "6.1027",
+    "nama": "Biaya Perijinan/Dokumen",
+    "jenis": "BEBAN",
+    "kategori": "BEBAN_PENJUALAN",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "6.1028",
+    "nama": "Biaya Bank",
+    "jenis": "BEBAN",
+    "kategori": "BEBAN_ADMINISTRASI",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "6.1029",
+    "nama": "Biaya Pajak",
+    "jenis": "BEBAN",
+    "kategori": "BEBAN_ADMINISTRASI",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "6.1030",
+    "nama": "Biaya Asuransi",
+    "jenis": "BEBAN",
+    "kategori": "BEBAN_ADMINISTRASI",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "6.1031",
+    "nama": "Biaya Pelatihan/Pengembangan Karyawan",
+    "jenis": "BEBAN",
+    "kategori": "BEBAN_PENJUALAN",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "6.1032",
+    "nama": "Biaya lainnya",
+    "jenis": "BEBAN",
+    "kategori": "BEBAN_ADMINISTRASI",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "7.1001",
+    "nama": "Pendapatan Bunga Bank",
+    "jenis": "PENDAPATAN",
+    "kategori": "PENDAPATAN_LAIN",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "7.1002",
+    "nama": "Pendapatan Lain-Lain",
+    "jenis": "PENDAPATAN",
+    "kategori": "PENDAPATAN_LAIN",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "7.1003",
+    "nama": "Selisih Kurs",
+    "jenis": "PENDAPATAN",
+    "kategori": "PENDAPATAN_LAIN",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "8.1001",
+    "nama": "Pajak Bunga Bank",
+    "jenis": "BEBAN",
+    "kategori": "BEBAN_LAIN",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "8.1002",
+    "nama": "Beban Lain-Lain",
+    "jenis": "BEBAN",
+    "kategori": "BEBAN_LAIN",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "8.1003",
+    "nama": "Bunga Leasing",
+    "jenis": "BEBAN",
+    "kategori": "BEBAN_LAIN",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "8.1004",
+    "nama": "Bunga Pinjaman",
+    "jenis": "BEBAN",
+    "kategori": "BEBAN_LAIN",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  },
+  {
+    "kode": "9.1001",
+    "nama": "Pajak Penghasilan",
+    "jenis": "BEBAN",
+    "kategori": "PAJAK_PENGHASILAN",
+    "grupBeban": null,
+    "isKasBank": false,
+    "saldoAwal": 0
+  }
+]

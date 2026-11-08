@@ -1,4 +1,4 @@
-const mysql = require("mysql2/promise");
+const mysql = require("./lib/mysql-dump");
 const { PrismaClient } = require("@prisma/client");
 
 const prisma = new PrismaClient();
@@ -23,12 +23,9 @@ function safeBigInt(val) {
 }
 
 // Mapping username_lama -> pegawaiId (sesuai data yang kamu berikan)
-const userMapping = {
-  ZIRAH: "cmq67feia0027jc1chy4j53k6",
-  LELEN: "cmqs4gal1000ojcd0wf1gmv1q", // Syukraini
-  AMELIA: null,
-  "": null,
-};
+// Diisi di main() lewat buildPegawaiResolver (cuid DB lama gak berlaku di DB baru).
+const { buildPegawaiResolver } = require("./lib/pegawai");
+const userMapping = { AMELIA: null, "": null };
 
 function parseUserField(fieldValue) {
   if (!fieldValue || fieldValue.trim() === "") {
@@ -148,6 +145,10 @@ async function migrateNeraca(conn) {
 // ===== MAIN =====
 async function main() {
   const conn = await mysql.createConnection(mysqlConfig);
+
+  const resolver = await buildPegawaiResolver(prisma);
+  userMapping.ZIRAH = resolver.resolve("ZIRAH");
+  userMapping.LELEN = resolver.resolve("LELEN"); // Syukraini
 
   try {
     // ===== HAPUS SEMUA DATA YANG SUDAH ADA (hanya 2 tabel ini) =====

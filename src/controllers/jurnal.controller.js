@@ -10,8 +10,17 @@ const {
   toPeriode,
   validasiBarisJurnal,
   createJurnalTransaksi,
+  mutasiPerAkun,
+  saldoAkun,
 } = require("../services/jurnal.service");
-const { newDocument, documentHeader, drawTable, footer, formatRupiah, formatTanggal } = require("../services/pdf.service");
+const { formatTanggal } = require("../services/pdf.service");
+const { newWorkbook, sheetLaporan, kirimExcel, angka, tanggalExcel, WARNA } = require("../services/excel.service");
+
+// Sumber jurnal yang boleh diedit langsung dari halaman Jurnal Keuangan.
+// Jurnal hasil import diperlakukan sama persis dengan jurnal yang diinput
+// manual — akun lawannya hasil tebakan keyword, jadi wajar perlu dikoreksi.
+// REQUEST_KEUANGAN sengaja gak masuk: dia punya alur approval sendiri.
+const SUMBER_BISA_DIUBAH = ["MANUAL", "IMPORT_EXCEL"];
 
 const JURNAL_INCLUDE = {
   baris: {
@@ -88,9 +97,9 @@ const updateJurnal = async (req, res) => {
 
     const existing = await prisma.jurnalTransaksi.findUnique({ where: { id: parseInt(id) } });
     if (!existing) return res.status(404).json({ message: "Jurnal tidak ditemukan" });
-    if (existing.sumber !== "MANUAL") {
+    if (!SUMBER_BISA_DIUBAH.includes(existing.sumber)) {
       return res.status(400).json({
-        message: `Jurnal ini sumbernya ${existing.sumber}, cuma bisa diedit lewat fitur asalnya (bukan dari Jurnal Keuangan langsung).`,
+        message: `Jurnal ini sumbernya ${existing.sumber}, cuma bisa diubah lewat fitur asalnya (bukan dari Jurnal Keuangan langsung).`,
       });
     }
 
@@ -357,76 +366,150 @@ const getBukuBesarRingkasan = async (req, res) => {
 // Rugi berjalan otomatis ke-refleksi di Neraca lewat baris "Laba (Rugi)
 // Berjalan" yang dihitung live (lihat getNeracaSnapshot).
 
+// Peta kategori akun → nama baris laporan. Nama penuh, bukan singkatan.
+const LABEL_KATEGORI = {
+  KAS_BANK: "Kas dan Bank",
+  PIUTANG_USAHA: "Piutang Usaha",
+  PIUTANG_LAINNYA: "Piutang Lainnya",
+  PERSEDIAAN: "Persediaan",
+  BEBAN_DIBAYAR_DIMUKA: "Beban Dibayar Dimuka",
+  UANG_MUKA: "Uang Muka Pembelian",
+  AKTIVA_LANCAR_LAINNYA: "Aktiva Lancar Lainnya",
+  AKTIVA_TETAP: "Aktiva Tetap",
+  AKUMULASI_PENYUSUTAN: "Akumulasi Penyusutan Aktiva",
+  AKTIVA_TIDAK_LANCAR_LAINNYA: "Aktiva Tidak Lancar Lainnya",
+  HUTANG_USAHA: "Hutang Usaha",
+  HUTANG_LANCAR: "Hutang Lain-Lain",
+  HUTANG_BIAYA: "Hutang Biaya",
+  HUTANG_PAJAK: "Hutang Pajak",
+  CADANGAN_PROVISI: "Cadangan Provisi",
+  HUTANG_JANGKA_PANJANG: "Hutang Jangka Panjang",
+  MODAL_AKUN: "Modal",
+  PENDAPATAN_USAHA: "Pendapatan Usaha",
+  HARGA_POKOK_JASA: "Harga Pokok Usaha",
+  BEBAN_PENJUALAN: "Beban Penjualan",
+  BEBAN_ADMINISTRASI: "Beban Umum dan Administrasi",
+  PENDAPATAN_LAIN: "Pendapatan Lain-Lain",
+  BEBAN_LAIN: "Beban Lain-Lain",
+  PAJAK_PENGHASILAN: "Pajak Penghasilan",
+};
+
 // ─────────────────────────────────────────────
 // FITUR 4 — LABA RUGI (read-only)
+//
+// Layout mengikuti sheet "IS": Pendapatan Usaha → Harga Pokok → Laba
+// Kotor → Beban Usaha → Laba Usaha → Pendapatan/Beban Lain-Lain → Laba
+// Sebelum Bunga dan Pajak → Bunga dan Pajak → Laba Bersih.
 // ─────────────────────────────────────────────
 
-const HARGA_POKOK_KATEGORI = ["HARGA_POKOK_JASA"];
-const BEBAN_PENJUALAN_KATEGORI = ["BEBAN_PENJUALAN"];
-
-async function computeLabaRugi(startDate, endDate) {
-  const tanggalFilter = {
-    gte: new Date(startDate),
-    lte: new Date(`${endDate}T23:59:59.999Z`),
-  };
-
+async function computeLabaRugi(startDate, endDate, startPembanding, endPembanding) {
   const akunList = await prisma.akun.findMany({
     where: { jenis: { in: ["PENDAPATAN", "BEBAN"] } },
     orderBy: [{ jenis: "asc" }, { kode: "asc" }, { nama: "asc" }],
   });
+  const mutasi = await mutasiPerAkun({ dari: startDate, sampai: endDate });
 
-  const pendapatan = [];
-  const hargaPokok = [];
-  const bebanPenjualan = [];
-  const bebanAdministrasi = [];
-  let totalPendapatan = 0;
-  let totalHargaPokok = 0;
-  let totalBebanPenjualan = 0;
-  let totalBebanAdministrasi = 0;
+  const bucket = {
+    pendapatanUsaha: [],
+    hargaPokok: [],
+    bebanPenjualan: [],
+    bebanAdministrasi: [],
+    pendapatanLain: [],
+    bebanLain: [],
+    pajakPenghasilan: [],
+  };
 
   for (const akun of akunList) {
-    const agg = await prisma.jurnalBaris.aggregate({
-      where: { akunId: akun.id, transaksi: { tanggal: tanggalFilter } },
-      _sum: { debit: true, kredit: true },
-    });
-    const saldo = mutasiBersih(akun.jenis, agg._sum.debit || 0, agg._sum.kredit || 0);
+    const m = mutasi.get(akun.id) || { debit: 0, kredit: 0 };
+    const saldo = mutasiBersih(akun.jenis, m.debit, m.kredit);
     if (saldo === 0) continue;
 
-    const item = { akun: { id: akun.id, kode: akun.kode, nama: akun.nama, jenis: akun.jenis }, saldo };
+    const item = {
+      akun: {
+        id: akun.id,
+        kode: akun.kode,
+        nama: akun.nama,
+        jenis: akun.jenis,
+        kategori: akun.kategori,
+        grupBeban: akun.grupBeban,
+      },
+      saldo,
+    };
 
     if (akun.jenis === "PENDAPATAN") {
-      totalPendapatan += saldo;
-      pendapatan.push(item);
-    } else if (HARGA_POKOK_KATEGORI.includes(akun.kategori)) {
-      totalHargaPokok += saldo;
-      hargaPokok.push(item);
-    } else if (BEBAN_PENJUALAN_KATEGORI.includes(akun.kategori)) {
-      totalBebanPenjualan += saldo;
-      bebanPenjualan.push(item);
-    } else {
-      totalBebanAdministrasi += saldo;
-      bebanAdministrasi.push(item);
+      // Kategori kosong dianggap Pendapatan Usaha, biar akun lama yang
+      // belum diisi kategorinya tetap kebaca.
+      bucket[akun.kategori === "PENDAPATAN_LAIN" ? "pendapatanLain" : "pendapatanUsaha"].push(item);
+      continue;
     }
+    if (akun.kategori === "HARGA_POKOK_JASA") bucket.hargaPokok.push(item);
+    else if (akun.kategori === "BEBAN_PENJUALAN") bucket.bebanPenjualan.push(item);
+    else if (akun.kategori === "BEBAN_LAIN") bucket.bebanLain.push(item);
+    else if (akun.kategori === "PAJAK_PENGHASILAN") bucket.pajakPenghasilan.push(item);
+    else bucket.bebanAdministrasi.push(item);
   }
 
-  const totalBeban = totalHargaPokok + totalBebanPenjualan + totalBebanAdministrasi;
-  const labaKotor = totalPendapatan - totalHargaPokok;
-  const labaRugiBersih = totalPendapatan - totalBeban;
+  const jumlah = (arr) => arr.reduce((s, i) => s + i.saldo, 0);
+
+  const totalPendapatanUsaha = jumlah(bucket.pendapatanUsaha);
+  const totalHargaPokok = jumlah(bucket.hargaPokok);
+  const labaKotor = totalPendapatanUsaha - totalHargaPokok;
+
+  const totalBebanPenjualan = jumlah(bucket.bebanPenjualan);
+  const totalBebanAdministrasi = jumlah(bucket.bebanAdministrasi);
+  const totalBebanUsaha = totalBebanPenjualan + totalBebanAdministrasi;
+  const labaUsaha = labaKotor - totalBebanUsaha;
+
+  const totalPendapatanLain = jumlah(bucket.pendapatanLain);
+  const totalBebanLain = jumlah(bucket.bebanLain);
+  const totalPendapatanLainBersih = totalPendapatanLain - totalBebanLain;
+  const labaSebelumPajak = labaUsaha + totalPendapatanLainBersih;
+
+  const totalPajakPenghasilan = jumlah(bucket.pajakPenghasilan);
+  const labaBersih = labaSebelumPajak - totalPajakPenghasilan;
+
+  const totalPendapatan = totalPendapatanUsaha + totalPendapatanLain;
+  const totalBeban = totalHargaPokok + totalBebanUsaha + totalBebanLain + totalPajakPenghasilan;
 
   return {
     startDate,
     endDate,
-    pendapatan,
-    totalPendapatan,
-    hargaPokok,
+
+    pendapatanUsaha: bucket.pendapatanUsaha,
+    totalPendapatanUsaha,
+    hargaPokok: bucket.hargaPokok,
     totalHargaPokok,
     labaKotor,
-    bebanPenjualan,
+
+    bebanPenjualan: bucket.bebanPenjualan,
     totalBebanPenjualan,
-    bebanAdministrasi,
+    bebanAdministrasi: bucket.bebanAdministrasi,
     totalBebanAdministrasi,
+    totalBebanUsaha,
+    labaUsaha,
+
+    pendapatanLain: bucket.pendapatanLain,
+    totalPendapatanLain,
+    bebanLain: bucket.bebanLain,
+    totalBebanLain,
+    totalPendapatanLainBersih,
+    labaSebelumPajak,
+
+    pajakPenghasilan: bucket.pajakPenghasilan,
+    totalPajakPenghasilan,
+    labaBersih,
+
+    // Alias lama — dipakai export PDF & halaman Laba Rugi versi awal.
+    pendapatan: bucket.pendapatanUsaha,
+    totalPendapatan,
     totalBeban,
-    labaRugiBersih,
+    labaRugiBersih: labaBersih,
+
+    // Kolom pembanding (sheet IS menampilkan periode sebelumnya di sebelah).
+    pembanding:
+      startPembanding && endPembanding
+        ? await computeLabaRugi(startPembanding, endPembanding)
+        : undefined,
   };
 }
 
@@ -435,11 +518,11 @@ async function computeLabaRugi(startDate, endDate) {
 // rentang (kalau startDate/endDate gak dikirim) di-handle di FE (bulan ini).
 const getLaporanLabaRugi = async (req, res) => {
   try {
-    const { startDate, endDate } = req.query;
+    const { startDate, endDate, startPembanding, endPembanding } = req.query;
     if (!startDate || !endDate) {
       return res.status(400).json({ message: "startDate dan endDate wajib diisi (format YYYY-MM-DD)" });
     }
-    const data = await computeLabaRugi(startDate, endDate);
+    const data = await computeLabaRugi(startDate, endDate, startPembanding, endPembanding);
     return res.status(200).json({ data });
   } catch (error) {
     console.error("[getLaporanLabaRugi error]", error);
@@ -449,102 +532,167 @@ const getLaporanLabaRugi = async (req, res) => {
 
 // ─────────────────────────────────────────────
 // FITUR 5 — NERACA (snapshot, read-only)
+//
+// Layout mengikuti sheet "BS": tiap grup punya subtotal sendiri (Kas dan
+// Bank, Piutang Usaha, Persediaan, dst) — bukan satu daftar datar. Urutan
+// kategori di bawah ini = urutan baris di laporan.
 // ─────────────────────────────────────────────
 
-// Kategori Akun → grup layout Neraca. Kategori kosong/null dianggap masuk
-// grup default per jenis (Aktiva Lancar / Hutang Lancar) biar akun lama
-// yang belum diisi kategorinya tetap muncul di laporan.
-const ASET_TETAP_KATEGORI = ["AKTIVA_TETAP"];
-const HUTANG_JP_KATEGORI = ["HUTANG_JANGKA_PANJANG"];
+const GRUP_NERACA = {
+  aktivaLancar: [
+    "KAS_BANK",
+    "PIUTANG_USAHA",
+    "PIUTANG_LAINNYA",
+    "PERSEDIAAN",
+    "BEBAN_DIBAYAR_DIMUKA",
+    "UANG_MUKA",
+    "AKTIVA_LANCAR_LAINNYA",
+  ],
+  aktivaTetap: ["AKTIVA_TETAP", "AKUMULASI_PENYUSUTAN"],
+  aktivaTidakLancarLainnya: ["AKTIVA_TIDAK_LANCAR_LAINNYA"],
+  hutangLancar: ["HUTANG_USAHA", "HUTANG_LANCAR", "HUTANG_BIAYA", "HUTANG_PAJAK", "CADANGAN_PROVISI"],
+  hutangJangkaPanjang: ["HUTANG_JANGKA_PANJANG"],
+  modal: ["MODAL_AKUN"],
+};
 
-async function computeNeraca(tanggalQuery) {
-    const tanggal = tanggalQuery ? new Date(`${tanggalQuery}T23:59:59.999Z`) : new Date();
+// Kategori kosong/null jatuh ke grup default per jenis, biar akun lama yang
+// belum diisi kategorinya tetap muncul di laporan.
+const GRUP_DEFAULT = { ASET: "aktivaLancar", LIABILITAS: "hutangLancar", MODAL: "modal" };
 
-    const akunList = await prisma.akun.findMany({
-      where: { jenis: { in: ["ASET", "LIABILITAS", "MODAL"] } },
-      orderBy: [{ jenis: "asc" }, { kode: "asc" }, { nama: "asc" }],
+const GRUP_BY_KATEGORI = {};
+for (const [grup, daftar] of Object.entries(GRUP_NERACA)) {
+  for (const kategori of daftar) GRUP_BY_KATEGORI[kategori] = grup;
+}
+
+async function computeNeraca(tanggalQuery, tanggalPembandingQuery) {
+  const tanggal = tanggalQuery ? new Date(`${tanggalQuery}T23:59:59.999Z`) : new Date();
+
+  const akunList = await prisma.akun.findMany({
+    where: { jenis: { in: ["ASET", "LIABILITAS", "MODAL"] } },
+    orderBy: [{ jenis: "asc" }, { kode: "asc" }, { nama: "asc" }],
+  });
+  const mutasi = await mutasiPerAkun({ sampai: tanggal.toISOString().slice(0, 10) });
+
+  const grup = {
+    aktivaLancar: [],
+    aktivaTetap: [],
+    aktivaTidakLancarLainnya: [],
+    hutangLancar: [],
+    hutangJangkaPanjang: [],
+    modal: [],
+  };
+  const totals = { ASET: 0, LIABILITAS: 0, MODAL: 0 };
+
+  for (const akun of akunList) {
+    const saldo = saldoAkun(akun, mutasi.get(akun.id));
+    if (saldo === 0 && Number(akun.saldoAwal) === 0) continue;
+
+    const item = {
+      akun: { id: akun.id, kode: akun.kode, nama: akun.nama, kategori: akun.kategori },
+      saldo,
+    };
+    totals[akun.jenis] += saldo;
+    grup[GRUP_BY_KATEGORI[akun.kategori] || GRUP_DEFAULT[akun.jenis]].push(item);
+  }
+
+  // Laba (Rugi) Berjalan dihitung live dari akun PENDAPATAN & BEBAN sampai
+  // tanggal snapshot, lalu ditambahkan ke Modal sebagai baris tersendiri —
+  // jadi Neraca selalu balance tanpa perlu jurnal penutup.
+  const akunLabaRugi = await prisma.akun.findMany({ where: { jenis: { in: ["PENDAPATAN", "BEBAN"] } } });
+  let labaBerjalan = 0;
+  for (const akun of akunLabaRugi) {
+    const m = mutasi.get(akun.id) || { debit: 0, kredit: 0 };
+    labaBerjalan += mutasiBersih(akun.jenis, m.debit, m.kredit) * (akun.jenis === "PENDAPATAN" ? 1 : -1);
+  }
+  if (labaBerjalan !== 0) {
+    grup.modal.push({
+      akun: { id: null, kode: null, nama: "Laba (Rugi) Berjalan", kategori: "MODAL_AKUN" },
+      saldo: labaBerjalan,
     });
-
-    const grup = {
-      aktivaLancar: [],
-      aktivaTetap: [],
-      hutangLancar: [],
-      hutangJangkaPanjang: [],
-      modal: [],
-    };
-    const totals = { ASET: 0, LIABILITAS: 0, MODAL: 0 };
-
-    for (const akun of akunList) {
-      const agg = await prisma.jurnalBaris.aggregate({
-        where: { akunId: akun.id, transaksi: { status: { in: ["POSTED", "CLOSED"] }, tanggal: { lte: tanggal } } },
-        _sum: { debit: true, kredit: true },
-      });
-      const saldo = Number(akun.saldoAwal) + mutasiBersih(akun.jenis, agg._sum.debit || 0, agg._sum.kredit || 0);
-      if (saldo === 0 && Number(akun.saldoAwal) === 0) continue;
-
-      const item = { akun: { id: akun.id, kode: akun.kode, nama: akun.nama }, saldo };
-      totals[akun.jenis] += saldo;
-
-      if (akun.jenis === "ASET") {
-        if (ASET_TETAP_KATEGORI.includes(akun.kategori)) grup.aktivaTetap.push(item);
-        else grup.aktivaLancar.push(item);
-      } else if (akun.jenis === "LIABILITAS") {
-        if (HUTANG_JP_KATEGORI.includes(akun.kategori)) grup.hutangJangkaPanjang.push(item);
-        else grup.hutangLancar.push(item);
-      } else {
-        grup.modal.push(item);
-      }
-    }
-
-    const totalAktivaLancar = grup.aktivaLancar.reduce((s, i) => s + i.saldo, 0);
-    const totalAktivaTetap = grup.aktivaTetap.reduce((s, i) => s + i.saldo, 0);
-    const totalHutangLancar = grup.hutangLancar.reduce((s, i) => s + i.saldo, 0);
-    const totalHutangJangkaPanjang = grup.hutangJangkaPanjang.reduce((s, i) => s + i.saldo, 0);
-
-    // Real-time: gak ada lagi jurnal penutup yang mindahin Laba/Rugi ke
-    // Laba Ditahan. Laba (Rugi) Berjalan dihitung LIVE (semua Pendapatan -
-    // Beban sejak awal s/d tanggal snapshot) dan ditambahin ke Modal
-    // sebagai baris tersendiri, biar Neraca selalu balance real-time.
-    const pnbAkun = await prisma.akun.findMany({ where: { jenis: { in: ["PENDAPATAN", "BEBAN"] } } });
-    let labaBerjalan = 0;
-    for (const akun of pnbAkun) {
-      const agg = await prisma.jurnalBaris.aggregate({
-        where: { akunId: akun.id, transaksi: { tanggal: { lte: tanggal } } },
-        _sum: { debit: true, kredit: true },
-      });
-      labaBerjalan += mutasiBersih(akun.jenis, agg._sum.debit || 0, agg._sum.kredit || 0) * (akun.jenis === "PENDAPATAN" ? 1 : -1);
-    }
-
-    if (labaBerjalan !== 0) {
-      grup.modal.push({ akun: { id: null, kode: null, nama: "Laba (Rugi) Berjalan" }, saldo: labaBerjalan });
-    }
     totals.MODAL += labaBerjalan;
+  }
 
-    const selisih = Math.round((totals.ASET - (totals.LIABILITAS + totals.MODAL)) * 100) / 100;
+  // Pecah tiap grup jadi sub-bagian ber-subtotal, urut sesuai GRUP_NERACA.
+  const subGrup = (namaGrup) => {
+    const urutan = GRUP_NERACA[namaGrup];
+    const hasil = [];
+    for (const kategori of urutan) {
+      const items = grup[namaGrup].filter((i) => i.akun.kategori === kategori);
+      if (!items.length) continue;
+      hasil.push({
+        kategori,
+        label: LABEL_KATEGORI[kategori] || kategori,
+        items,
+        total: items.reduce((s, i) => s + i.saldo, 0),
+      });
+    }
+    const sisa = grup[namaGrup].filter((i) => !urutan.includes(i.akun.kategori));
+    if (sisa.length) {
+      hasil.push({
+        kategori: null,
+        label: "Lainnya",
+        items: sisa,
+        total: sisa.reduce((s, i) => s + i.saldo, 0),
+      });
+    }
+    return hasil;
+  };
 
-    return {
-      tanggal,
-      aktivaLancar: grup.aktivaLancar,
-      totalAktivaLancar,
-      aktivaTetap: grup.aktivaTetap,
-      totalAktivaTetap,
-      hutangLancar: grup.hutangLancar,
-      totalHutangLancar,
-      hutangJangkaPanjang: grup.hutangJangkaPanjang,
-      totalHutangJangkaPanjang,
-      modal: grup.modal,
-      labaBerjalan,
-      totalAset: totals.ASET,
-      totalLiabilitas: totals.LIABILITAS,
-      totalModal: totals.MODAL,
-      isBalance: selisih === 0,
-      selisih,
-    };
+  const jumlah = (arr) => arr.reduce((s, i) => s + i.saldo, 0);
+
+  const totalAktivaLancar = jumlah(grup.aktivaLancar);
+  const totalAktivaTetap = jumlah(grup.aktivaTetap);
+  const totalAktivaTidakLancarLainnya = jumlah(grup.aktivaTidakLancarLainnya);
+  const totalHutangLancar = jumlah(grup.hutangLancar);
+  const totalHutangJangkaPanjang = jumlah(grup.hutangJangkaPanjang);
+
+  const selisih = Math.round((totals.ASET - (totals.LIABILITAS + totals.MODAL)) * 100) / 100;
+
+  const hasil = {
+    tanggal,
+
+    aktivaLancar: grup.aktivaLancar,
+    aktivaLancarGrup: subGrup("aktivaLancar"),
+    totalAktivaLancar,
+
+    aktivaTetap: grup.aktivaTetap,
+    aktivaTetapGrup: subGrup("aktivaTetap"),
+    totalAktivaTetap,
+
+    aktivaTidakLancarLainnya: grup.aktivaTidakLancarLainnya,
+    aktivaTidakLancarLainnyaGrup: subGrup("aktivaTidakLancarLainnya"),
+    totalAktivaTidakLancarLainnya,
+
+    hutangLancar: grup.hutangLancar,
+    hutangLancarGrup: subGrup("hutangLancar"),
+    totalHutangLancar,
+
+    hutangJangkaPanjang: grup.hutangJangkaPanjang,
+    hutangJangkaPanjangGrup: subGrup("hutangJangkaPanjang"),
+    totalHutangJangkaPanjang,
+
+    modal: grup.modal,
+    modalGrup: subGrup("modal"),
+    labaBerjalan,
+
+    totalAset: totals.ASET,
+    totalLiabilitas: totals.LIABILITAS,
+    totalModal: totals.MODAL,
+    isBalance: selisih === 0,
+    selisih,
+  };
+
+  // Kolom pembanding (sheet BS menampilkan 2 periode berdampingan).
+  if (tanggalPembandingQuery) {
+    hasil.pembanding = await computeNeraca(tanggalPembandingQuery);
+  }
+
+  return hasil;
 }
 
 const getNeracaSnapshot = async (req, res) => {
   try {
-    const data = await computeNeraca(req.query.tanggal);
+    const data = await computeNeraca(req.query.tanggal, req.query.tanggalPembanding);
     return res.status(200).json({ data });
   } catch (error) {
     console.error("[getNeracaSnapshot error]", error);
@@ -637,250 +785,257 @@ const getKasBank = async (req, res) => {
 };
 
 // ─────────────────────────────────────────────
-// EXPORT PDF — Laba Rugi, Neraca, Buku Besar (per akun), Kas & Bank
+// EXPORT EXCEL — Laba Rugi, Neraca, Buku Besar (per akun), Kas & Bank.
+//
+// Angka ditulis sebagai angka (bukan string "Rp1.000"), jadi hasil download
+// langsung bisa dijumlah dan di-pivot di Excel.
 // ─────────────────────────────────────────────
 
-function pipePdf(res, doc, filename) {
-  res.setHeader("Content-Type", "application/pdf");
-  res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
-  doc.pipe(res);
+function rentangTeks(startDate, endDate) {
+  return `${startDate ? formatTanggal(startDate) : "awal"} — ${endDate ? formatTanggal(endDate) : "sekarang"}`;
 }
 
-const exportLabaRugiPdf = async (req, res) => {
+const exportLabaRugiExcel = async (req, res) => {
   try {
     const { startDate, endDate } = req.query;
     if (!startDate || !endDate) {
       return res.status(400).json({ message: "startDate dan endDate wajib diisi (format YYYY-MM-DD)" });
     }
     const data = await computeLabaRugi(startDate, endDate);
+    const basis = data.totalPendapatanUsaha;
+    const persen = (v) => (basis ? v / basis : null);
 
-    const doc = newDocument();
-    pipePdf(res, doc, `laba-rugi-${startDate}_${endDate}.pdf`);
-
-    documentHeader(doc, {
-      title: "Laporan Laba (Rugi)",
-      subtitle: `Periode ${formatTanggal(startDate)} — ${formatTanggal(endDate)}`,
-    });
-
-    const columns = [
-      { label: "Uraian", width: 340, align: "left" },
-      { label: "Nominal", width: 100, align: "right" },
-      { label: "% Pdptn", width: 60, align: "right" },
+    const bagian = (judul, items, labelTotal, total) => [
+      { cells: [judul, null, null], bold: true, fill: WARNA.judulBagian },
+      ...items.map((r) => ({
+        cells: [r.akun.kode ? `${r.akun.kode} - ${r.akun.nama}` : r.akun.nama, angka(r.saldo), persen(r.saldo)],
+        indent: 1,
+      })),
+      { cells: [labelTotal, angka(total), persen(total)], bold: true, fill: WARNA.subtotal },
     ];
-    const persen = (v) => (data.totalPendapatan ? `${((v / data.totalPendapatan) * 100).toFixed(1)}%` : "-");
 
     const rows = [
-      { cells: ["PENDAPATAN", "", ""], bold: true, fillColor: "#f4f4f5" },
-      ...data.pendapatan.map((r) => ({
-        cells: [r.akun.nama, formatRupiah(r.saldo), persen(r.saldo)],
-        indent: 10,
-      })),
-      { cells: ["Total Pendapatan", formatRupiah(data.totalPendapatan), "100.0%"], bold: true, fillColor: "#ecfdf5" },
-      { cells: ["HARGA POKOK JASA", "", ""], bold: true, fillColor: "#f4f4f5" },
-      ...data.hargaPokok.map((r) => ({
-        cells: [r.akun.nama, formatRupiah(r.saldo), persen(r.saldo)],
-        indent: 10,
-      })),
-      { cells: ["Total Harga Pokok Jasa", formatRupiah(data.totalHargaPokok), persen(data.totalHargaPokok)], bold: true, fillColor: "#fafafa" },
-      { cells: ["LABA KOTOR", formatRupiah(data.labaKotor), persen(data.labaKotor)], bold: true, fillColor: "#e4e4e7" },
-      { cells: ["BEBAN PENJUALAN", "", ""], bold: true, fillColor: "#f4f4f5" },
-      ...data.bebanPenjualan.map((r) => ({
-        cells: [r.akun.nama, formatRupiah(r.saldo), persen(r.saldo)],
-        indent: 10,
-      })),
-      { cells: ["Total Beban Penjualan", formatRupiah(data.totalBebanPenjualan), persen(data.totalBebanPenjualan)], bold: true, fillColor: "#fafafa" },
-      { cells: ["BEBAN UMUM & ADMINISTRASI", "", ""], bold: true, fillColor: "#f4f4f5" },
-      ...data.bebanAdministrasi.map((r) => ({
-        cells: [r.akun.nama, formatRupiah(r.saldo), persen(r.saldo)],
-        indent: 10,
-      })),
-      { cells: ["Total Beban Administrasi", formatRupiah(data.totalBebanAdministrasi), persen(data.totalBebanAdministrasi)], bold: true, fillColor: "#fafafa" },
-      { cells: ["TOTAL BEBAN USAHA", formatRupiah(data.totalBeban), persen(data.totalBeban)], bold: true, fillColor: "#e4e4e7" },
+      ...bagian("PENDAPATAN USAHA", data.pendapatanUsaha, "Total Pendapatan Usaha", data.totalPendapatanUsaha),
+      ...bagian("HARGA POKOK USAHA", data.hargaPokok, "Total Harga Pokok Usaha", data.totalHargaPokok),
+      { cells: ["LABA KOTOR", angka(data.labaKotor), persen(data.labaKotor)], bold: true, fill: WARNA.total },
+      ...bagian("BEBAN PENJUALAN", data.bebanPenjualan, "Total Beban Penjualan", data.totalBebanPenjualan),
+      ...bagian("BEBAN UMUM DAN ADMINISTRASI", data.bebanAdministrasi, "Total Beban Umum dan Administrasi", data.totalBebanAdministrasi),
+      { cells: ["Total Beban Usaha", angka(data.totalBebanUsaha), persen(data.totalBebanUsaha)], bold: true, fill: WARNA.subtotal },
+      { cells: ["LABA USAHA", angka(data.labaUsaha), persen(data.labaUsaha)], bold: true, fill: WARNA.total },
+      ...bagian("PENDAPATAN LAIN-LAIN", data.pendapatanLain, "Total Pendapatan Lain-Lain", data.totalPendapatanLain),
+      ...bagian("BEBAN LAIN-LAIN", data.bebanLain, "Total Beban Lain-Lain", data.totalBebanLain),
+      { cells: ["LABA SEBELUM PAJAK", angka(data.labaSebelumPajak), persen(data.labaSebelumPajak)], bold: true, fill: WARNA.total },
+      ...bagian("PAJAK PENGHASILAN", data.pajakPenghasilan, "Total Pajak Penghasilan", data.totalPajakPenghasilan),
       {
-        cells: [
-          data.labaRugiBersih >= 0 ? "LABA BERSIH" : "RUGI BERSIH",
-          formatRupiah(data.labaRugiBersih),
-          persen(data.labaRugiBersih),
-        ],
+        cells: [data.labaBersih >= 0 ? "LABA BERSIH" : "RUGI BERSIH", angka(data.labaBersih), persen(data.labaBersih)],
         bold: true,
-        fillColor: "#d1fae5",
+        fill: WARNA.hasil,
       },
     ];
 
-    drawTable(doc, { columns, rows });
-    footer(doc);
-    doc.end();
-  } catch (error) {
-    console.error("[exportLabaRugiPdf error]", error);
-    return res.status(500).json({ message: "Terjadi kesalahan server." });
-  }
-};
-
-const exportNeracaPdf = async (req, res) => {
-  try {
-    const data = await computeNeraca(req.query.tanggal);
-
-    const doc = newDocument();
-    pipePdf(res, doc, `neraca-${data.tanggal.toISOString().slice(0, 10)}.pdf`);
-
-    documentHeader(doc, {
-      title: "Neraca",
-      subtitle: `Per tanggal ${formatTanggal(data.tanggal)}${data.isBalance ? "" : " — TIDAK BALANCE"}`,
+    const wb = newWorkbook();
+    sheetLaporan(wb, {
+      nama: "Laba Rugi",
+      judul: "Laporan Laba (Rugi)",
+      subjudul: `Periode ${formatTanggal(startDate)} — ${formatTanggal(endDate)}`,
+      columns: [
+        { label: "Uraian", width: 48 },
+        { label: "Nominal", width: 20, type: "number" },
+        { label: "% Pendapatan", width: 14, type: "persen" },
+      ],
+      rows,
     });
 
-    const columns = [
-      { label: "Uraian", width: 400, align: "left" },
-      { label: "Nominal", width: 100, align: "right" },
-    ];
-
-    const section = (label, rowsArr) =>
-      rowsArr.map((r) => ({ cells: [r.akun.nama, formatRupiah(r.saldo)], indent: 10 }));
-
-    const rows = [
-      { cells: ["AKTIVA", ""], bold: true, fillColor: "#18181b", textColor: "#ffffff" },
-      { cells: ["Aktiva Lancar", ""], bold: true, fillColor: "#f4f4f5" },
-      ...section("Aktiva Lancar", data.aktivaLancar),
-      { cells: ["Total Aktiva Lancar", formatRupiah(data.totalAktivaLancar)], bold: true, fillColor: "#fafafa" },
-      { cells: ["Aktiva Tetap", ""], bold: true, fillColor: "#f4f4f5" },
-      ...section("Aktiva Tetap", data.aktivaTetap),
-      { cells: ["Total Aktiva Tetap", formatRupiah(data.totalAktivaTetap)], bold: true, fillColor: "#fafafa" },
-      { cells: ["TOTAL AKTIVA", formatRupiah(data.totalAset)], bold: true, fillColor: "#e4e4e7" },
-
-      { cells: ["PASIVA", ""], bold: true, fillColor: "#18181b", textColor: "#ffffff" },
-      { cells: ["Hutang Lancar", ""], bold: true, fillColor: "#f4f4f5" },
-      ...section("Hutang Lancar", data.hutangLancar),
-      { cells: ["Total Hutang Lancar", formatRupiah(data.totalHutangLancar)], bold: true, fillColor: "#fafafa" },
-      { cells: ["Hutang Jangka Panjang", ""], bold: true, fillColor: "#f4f4f5" },
-      ...section("Hutang Jangka Panjang", data.hutangJangkaPanjang),
-      { cells: ["Total Hutang Jangka Panjang", formatRupiah(data.totalHutangJangkaPanjang)], bold: true, fillColor: "#fafafa" },
-      { cells: ["Modal", ""], bold: true, fillColor: "#f4f4f5" },
-      ...section("Modal", data.modal),
-      { cells: ["Total Modal", formatRupiah(data.totalModal)], bold: true, fillColor: "#fafafa" },
-      { cells: ["TOTAL KEWAJIBAN & EKUITAS", formatRupiah(data.totalLiabilitas + data.totalModal)], bold: true, fillColor: "#e4e4e7" },
-    ];
-
-    drawTable(doc, { columns, rows });
-    footer(doc);
-    doc.end();
+    return kirimExcel(res, wb, `laba-rugi-${startDate}_${endDate}.xlsx`);
   } catch (error) {
-    console.error("[exportNeracaPdf error]", error);
+    console.error("[exportLabaRugiExcel error]", error);
     return res.status(500).json({ message: "Terjadi kesalahan server." });
   }
 };
 
-const exportBukuBesarAkunPdf = async (req, res) => {
+const exportNeracaExcel = async (req, res) => {
+  try {
+    const data = await computeNeraca(req.query.tanggal);
+    const tanggal = data.tanggal.toISOString().slice(0, 10);
+
+    // Tiap grup punya sub-bagian ber-subtotal, sama seperti layout di layar.
+    const bagian = (judul, grup, labelTotal, total) => [
+      { cells: [judul, null], bold: true, fill: WARNA.judulBagian },
+      ...grup.flatMap((g) => [
+        { cells: [g.label, angka(g.total)], bold: true, indent: 1 },
+        ...g.items.map((r) => ({
+          cells: [r.akun.kode ? `${r.akun.kode} - ${r.akun.nama}` : r.akun.nama, angka(r.saldo)],
+          indent: 3,
+        })),
+      ]),
+      { cells: [labelTotal, angka(total)], bold: true, fill: WARNA.subtotal },
+    ];
+
+    const rows = [
+      { cells: ["AKTIVA", null], bold: true, fill: WARNA.total },
+      ...bagian("Aktiva Lancar", data.aktivaLancarGrup, "Total Aktiva Lancar", data.totalAktivaLancar),
+      ...bagian("Aktiva Tetap", data.aktivaTetapGrup, "Total Aktiva Tetap", data.totalAktivaTetap),
+      ...(data.aktivaTidakLancarLainnyaGrup.length
+        ? bagian(
+            "Aktiva Tidak Lancar Lainnya",
+            data.aktivaTidakLancarLainnyaGrup,
+            "Total Aktiva Tidak Lancar Lainnya",
+            data.totalAktivaTidakLancarLainnya,
+          )
+        : []),
+      { cells: ["TOTAL AKTIVA", angka(data.totalAset)], bold: true, fill: WARNA.hasil },
+
+      { cells: [null, null] },
+      { cells: ["PASIVA", null], bold: true, fill: WARNA.total },
+      ...bagian("Hutang Lancar", data.hutangLancarGrup, "Total Hutang Lancar", data.totalHutangLancar),
+      ...bagian("Hutang Jangka Panjang", data.hutangJangkaPanjangGrup, "Total Hutang Jangka Panjang", data.totalHutangJangkaPanjang),
+      ...bagian("Modal", data.modalGrup, "Total Modal", data.totalModal),
+      { cells: ["TOTAL KEWAJIBAN & EKUITAS", angka(data.totalLiabilitas + data.totalModal)], bold: true, fill: WARNA.hasil },
+    ];
+
+    const wb = newWorkbook();
+    sheetLaporan(wb, {
+      nama: "Neraca",
+      judul: "Neraca",
+      subjudul: `Per tanggal ${formatTanggal(data.tanggal)}${data.isBalance ? "" : " — TIDAK BALANCE"}`,
+      columns: [
+        { label: "Uraian", width: 52 },
+        { label: "Nominal", width: 22, type: "number" },
+      ],
+      rows,
+    });
+
+    return kirimExcel(res, wb, `neraca-${tanggal}.xlsx`);
+  } catch (error) {
+    console.error("[exportNeracaExcel error]", error);
+    return res.status(500).json({ message: "Terjadi kesalahan server." });
+  }
+};
+
+const exportBukuBesarAkunExcel = async (req, res) => {
   try {
     const { akunId } = req.params;
     const { startDate, endDate } = req.query;
     const data = await computeBukuBesarAkun(akunId, startDate, endDate);
     if (!data) return res.status(404).json({ message: "Akun tidak ditemukan" });
 
-    const doc = newDocument();
-    pipePdf(res, doc, `buku-besar-${data.akun.kode || data.akun.id}.pdf`);
-
-    documentHeader(doc, {
-      title: "Buku Besar",
-      subtitle: `${data.akun.kode ? data.akun.kode + " - " : ""}${data.akun.nama}${
-        startDate || endDate ? ` (${startDate ? formatTanggal(startDate) : "awal"} — ${endDate ? formatTanggal(endDate) : "sekarang"})` : ""
-      }`,
-    });
-
-    const columns = [
-      { label: "Tanggal", width: 60, align: "left" },
-      { label: "No. Jurnal", width: 75, align: "left" },
-      { label: "Keterangan", width: 140, align: "left" },
-      { label: "Debit", width: 78, align: "right" },
-      { label: "Kredit", width: 78, align: "right" },
-      { label: "Saldo", width: 84, align: "right" },
-    ];
-
     const rows = [
-      { cells: ["", "", "Beginning Balance", "", "", formatRupiah(data.saldoAwal)], bold: true, fillColor: "#f4f4f5" },
+      { cells: [null, null, "Saldo Awal", null, null, angka(data.saldoAwal)], bold: true, fill: WARNA.judulBagian },
       ...data.rows.map((r) => ({
         cells: [
-          formatTanggal(r.tanggal),
+          tanggalExcel(r.tanggal),
           r.noJurnal,
           r.keterangan,
-          Number(r.debit) ? formatRupiah(r.debit) : "-",
-          Number(r.kredit) ? formatRupiah(r.kredit) : "-",
-          formatRupiah(r.saldo),
+          angka(r.debit) || null,
+          angka(r.kredit) || null,
+          angka(r.saldo),
         ],
       })),
-      { cells: ["", "", "Ending Balance", "", "", formatRupiah(data.saldoAkhir)], bold: true, fillColor: "#ecfdf5" },
+      { cells: [null, null, "Saldo Akhir", null, null, angka(data.saldoAkhir)], bold: true, fill: WARNA.hasil },
     ];
 
-    drawTable(doc, { columns, rows });
-    footer(doc);
-    doc.end();
+    const wb = newWorkbook();
+    sheetLaporan(wb, {
+      nama: "Buku Besar",
+      judul: "Buku Besar",
+      subjudul: `${data.akun.kode ? data.akun.kode + " - " : ""}${data.akun.nama} (${rentangTeks(startDate, endDate)})`,
+      columns: [
+        { label: "Tanggal", width: 12, type: "tanggal" },
+        { label: "No. Jurnal", width: 22 },
+        { label: "Keterangan", width: 52 },
+        { label: "Debit", width: 18, type: "number" },
+        { label: "Kredit", width: 18, type: "number" },
+        { label: "Saldo", width: 20, type: "number" },
+      ],
+      rows,
+    });
+
+    return kirimExcel(res, wb, `buku-besar-${data.akun.kode || data.akun.id}.xlsx`);
   } catch (error) {
-    console.error("[exportBukuBesarAkunPdf error]", error);
+    console.error("[exportBukuBesarAkunExcel error]", error);
     return res.status(500).json({ message: "Terjadi kesalahan server." });
   }
 };
 
-const exportKasBankPdf = async (req, res) => {
+const exportKasBankExcel = async (req, res) => {
   try {
     const { startDate, endDate } = req.query;
     const data = await computeKasBank(startDate, endDate);
 
-    const doc = newDocument();
-    pipePdf(res, doc, `kas-bank-${startDate || "awal"}_${endDate || "sekarang"}.pdf`);
-
-    documentHeader(doc, {
-      title: "Laporan Kas & Bank",
-      subtitle:
-        startDate || endDate
-          ? `${startDate ? formatTanggal(startDate) : "awal"} — ${endDate ? formatTanggal(endDate) : "sekarang"}`
-          : "Seluruh periode",
-    });
-
     const columns = [
-      { label: "Tanggal", width: 60, align: "left" },
-      { label: "No. Jurnal", width: 75, align: "left" },
-      { label: "Keterangan", width: 140, align: "left" },
-      { label: "Masuk", width: 78, align: "right" },
-      { label: "Keluar", width: 78, align: "right" },
-      { label: "Saldo", width: 84, align: "right" },
+      { label: "Tanggal", width: 12, type: "tanggal" },
+      { label: "No. Jurnal", width: 22 },
+      { label: "Keterangan", width: 52 },
+      { label: "Masuk", width: 18, type: "number" },
+      { label: "Keluar", width: 18, type: "number" },
+      { label: "Saldo", width: 20, type: "number" },
     ];
 
-    for (const akunMutasi of data.mutasi) {
-      doc.font("Helvetica-Bold").fontSize(9).fillColor("#18181b").text(
-        `${akunMutasi.akun.kode ? akunMutasi.akun.kode + " - " : ""}${akunMutasi.akun.nama}`,
-      );
-      doc.moveDown(0.3);
+    const wb = newWorkbook();
 
-      const rows = [
-        { cells: ["", "", "Beginning Balance", "", "", formatRupiah(akunMutasi.saldoAwal)], bold: true, fillColor: "#f4f4f5" },
-        ...akunMutasi.rows.map((r) => ({
-          cells: [
-            formatTanggal(r.tanggal),
-            r.noJurnal,
-            r.keterangan,
-            Number(r.masuk) ? formatRupiah(r.masuk) : "-",
-            Number(r.keluar) ? formatRupiah(r.keluar) : "-",
-            formatRupiah(r.saldo),
-          ],
-        })),
-        { cells: ["", "", "Ending Balance", "", "", formatRupiah(akunMutasi.saldoAkhir)], bold: true, fillColor: "#ecfdf5" },
-      ];
-      drawTable(doc, { columns, rows });
-      doc.moveDown(0.5);
+    // Satu sheet per akun kas/bank — lebih enak dipakai daripada satu sheet
+    // panjang yang dipisah judul.
+    for (const m of data.mutasi) {
+      sheetLaporan(wb, {
+        nama: `${m.akun.kode || ""} ${m.akun.nama}`.trim(),
+        judul: `${m.akun.kode ? m.akun.kode + " - " : ""}${m.akun.nama}`,
+        subjudul: rentangTeks(startDate, endDate),
+        columns,
+        rows: [
+          { cells: [null, null, "Saldo Awal", null, null, angka(m.saldoAwal)], bold: true, fill: WARNA.judulBagian },
+          ...m.rows.map((r) => ({
+            cells: [
+              tanggalExcel(r.tanggal),
+              r.noJurnal,
+              r.keterangan,
+              angka(r.masuk) || null,
+              angka(r.keluar) || null,
+              angka(r.saldo),
+            ],
+          })),
+          { cells: [null, null, "Saldo Akhir", null, null, angka(m.saldoAkhir)], bold: true, fill: WARNA.hasil },
+        ],
+      });
     }
 
-    doc.font("Helvetica-Bold").fontSize(10).fillColor("#18181b").text(
-      `Total Saldo Gabungan: ${formatRupiah(data.totalSaldoGabungan)}`,
-      { align: "right" },
-    );
+    sheetLaporan(wb, {
+      nama: "Ringkasan",
+      judul: "Laporan Kas dan Bank",
+      subjudul: rentangTeks(startDate, endDate),
+      columns: [
+        { label: "Akun", width: 40 },
+        { label: "Saldo Awal", width: 20, type: "number" },
+        { label: "Saldo Akhir", width: 20, type: "number" },
+      ],
+      rows: [
+        ...data.mutasi.map((m) => ({
+          cells: [
+            `${m.akun.kode ? m.akun.kode + " - " : ""}${m.akun.nama}`,
+            angka(m.saldoAwal),
+            angka(m.saldoAkhir),
+          ],
+        })),
+        {
+          cells: ["Total Saldo Gabungan", null, angka(data.totalSaldoGabungan)],
+          bold: true,
+          fill: WARNA.hasil,
+        },
+      ],
+    });
 
-    footer(doc);
-    doc.end();
+    return kirimExcel(res, wb, `kas-bank-${startDate || "awal"}_${endDate || "sekarang"}.xlsx`);
   } catch (error) {
-    console.error("[exportKasBankPdf error]", error);
+    console.error("[exportKasBankExcel error]", error);
     return res.status(500).json({ message: "Terjadi kesalahan server." });
   }
 };
 
 module.exports = {
+  // dipakai laporan.controller.js (Laba Rugi Rinci & Neraca Saldo)
+  computeLabaRugi,
+  computeNeraca,
+  LABEL_KATEGORI,
+
   createJurnal,
   updateJurnal,
   getJurnalList,
@@ -895,8 +1050,8 @@ module.exports = {
 
   getKasBank,
 
-  exportLabaRugiPdf,
-  exportNeracaPdf,
-  exportBukuBesarAkunPdf,
-  exportKasBankPdf,
+  exportLabaRugiExcel,
+  exportNeracaExcel,
+  exportBukuBesarAkunExcel,
+  exportKasBankExcel,
 };

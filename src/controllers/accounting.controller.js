@@ -1048,25 +1048,44 @@ const getPegawaiUmk = async (req, res) => {
 // ─────────────────────────────────────────────
 
 const JENIS_AKUN_VALUES = ["ASET", "LIABILITAS", "MODAL", "PENDAPATAN", "BEBAN"];
+// Harus sama persis dengan enum KategoriAkun di prisma/schema.prisma.
 const KATEGORI_AKUN_VALUES = [
+  // Aktiva Lancar
   "KAS_BANK",
   "PIUTANG_USAHA",
   "PIUTANG_LAINNYA",
-  "UANG_MUKA",
+  "PERSEDIAAN",
   "BEBAN_DIBAYAR_DIMUKA",
+  "UANG_MUKA",
+  "AKTIVA_LANCAR_LAINNYA",
+  // Aktiva Tetap & Tidak Lancar
   "AKTIVA_TETAP",
+  "AKUMULASI_PENYUSUTAN",
+  "AKTIVA_TIDAK_LANCAR_LAINNYA",
+  // Hutang Lancar
+  "HUTANG_USAHA",
   "HUTANG_LANCAR",
+  "HUTANG_BIAYA",
+  "HUTANG_PAJAK",
+  "CADANGAN_PROVISI",
+  // Hutang Jangka Panjang
   "HUTANG_JANGKA_PANJANG",
+  // Modal
   "MODAL_AKUN",
+  // Laba Rugi
+  "PENDAPATAN_USAHA",
   "HARGA_POKOK_JASA",
   "BEBAN_PENJUALAN",
   "BEBAN_ADMINISTRASI",
+  "PENDAPATAN_LAIN",
+  "BEBAN_LAIN",
+  "PAJAK_PENGHASILAN",
 ];
 
 // ─── CREATE AKUN ──────────────────────────────────────────────────
 const createAkun = async (req, res) => {
   try {
-    const { kode, nama, jenis, saldoAwal, isKasBank, kategori } = req.body;
+    const { kode, nama, jenis, saldoAwal, isKasBank, kategori, grupBeban } = req.body;
 
     if (!nama) return res.status(400).json({ message: "Nama akun wajib diisi" });
     if (!jenis || !JENIS_AKUN_VALUES.includes(jenis)) {
@@ -1097,6 +1116,7 @@ const createAkun = async (req, res) => {
         saldoAwal: saldoAwal ? Number(saldoAwal) : 0,
         isKasBank: Boolean(isKasBank),
         kategori: kategori || null,
+        grupBeban: grupBeban || null,
       },
     });
 
@@ -1165,7 +1185,7 @@ const getAkunById = async (req, res) => {
 const updateAkun = async (req, res) => {
   try {
     const { id } = req.params;
-    const { kode, nama, jenis, saldoAwal, isKasBank, kategori } = req.body;
+    const { kode, nama, jenis, saldoAwal, isKasBank, kategori, grupBeban } = req.body;
 
     const existing = await prisma.akun.findUnique({ where: { id: parseInt(id) } });
     if (!existing) return res.status(404).json({ message: "Akun tidak ditemukan" });
@@ -1199,6 +1219,7 @@ const updateAkun = async (req, res) => {
         saldoAwal: saldoAwal !== undefined ? Number(saldoAwal) : existing.saldoAwal,
         isKasBank: isKasBank !== undefined ? Boolean(isKasBank) : existing.isKasBank,
         kategori: kategori !== undefined ? kategori || null : existing.kategori,
+        grupBeban: grupBeban !== undefined ? grupBeban || null : existing.grupBeban,
       },
     });
 

@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const { authMiddleware, authorizeRole } = require("../middlewares/auth.middleware");
+const { uploadImportJurnal } = require("../middlewares/upload.middleware");
 const {
   createJurnal,
   updateJurnal,
@@ -11,15 +12,22 @@ const {
   getBukuBesarRingkasan,
 
   getLaporanLabaRugi,
+  getLaporanLabaRugiRinci,
 
   getNeracaSnapshot,
+  getNeracaSaldo,
+
+  getArusKas,
+
+  previewImportJurnal,
+  commitImportJurnal,
 
   getKasBank,
 
-  exportLabaRugiPdf,
-  exportNeracaPdf,
-  exportBukuBesarAkunPdf,
-  exportKasBankPdf,
+  exportLabaRugiExcel,
+  exportNeracaExcel,
+  exportBukuBesarAkunExcel,
+  exportKasBankExcel,
 } = require("../controllers");
 
 // Role yang boleh input jurnal — sama kayak approver RequestKeuangan
@@ -39,19 +47,34 @@ router.put("/:id", authMiddleware, authorizeRole(...FINANCE_ROLES), updateJurnal
 // Fitur 3 — Buku Besar (real-time, gak ada tutup buku)
 router.get("/buku-besar/ringkasan", authMiddleware, getBukuBesarRingkasan);
 router.get("/buku-besar/akun/:akunId", authMiddleware, getBukuBesarAkun);
-router.get("/buku-besar/akun/:akunId/pdf", authMiddleware, exportBukuBesarAkunPdf);
+router.get("/buku-besar/akun/:akunId/excel", authMiddleware, exportBukuBesarAkunExcel);
 
 // Fitur 4 — Laba Rugi
 router.get("/laporan/laba-rugi", authMiddleware, getLaporanLabaRugi);
-router.get("/laporan/laba-rugi/pdf", authMiddleware, exportLabaRugiPdf);
+router.get("/laporan/laba-rugi-rinci", authMiddleware, getLaporanLabaRugiRinci);
+router.get("/laporan/laba-rugi/excel", authMiddleware, exportLabaRugiExcel);
 
 // Fitur 5 — Neraca
 router.get("/laporan/neraca", authMiddleware, getNeracaSnapshot);
-router.get("/laporan/neraca/pdf", authMiddleware, exportNeracaPdf);
+
+// Neraca Saldo (padanan sheet "TB") & Arus Kas (padanan sheet "CF")
+router.get("/laporan/neraca-saldo", authMiddleware, getNeracaSaldo);
+router.get("/laporan/arus-kas", authMiddleware, getArusKas);
+
+// Import Jurnal Keuangan dari Excel — preview dulu (gak nulis DB), baru commit.
+router.post(
+  "/import/preview",
+  authMiddleware,
+  authorizeRole(...FINANCE_ROLES),
+  uploadImportJurnal.single("file"),
+  previewImportJurnal,
+);
+router.post("/import/commit", authMiddleware, authorizeRole(...FINANCE_ROLES), commitImportJurnal);
+router.get("/laporan/neraca/excel", authMiddleware, exportNeracaExcel);
 
 // Fitur 6 — Kas & Bank
 router.get("/kas-bank", authMiddleware, getKasBank);
-router.get("/kas-bank/pdf", authMiddleware, exportKasBankPdf);
+router.get("/kas-bank/excel", authMiddleware, exportKasBankExcel);
 
 // Fitur 2 detail — WAJIB PALING BAWAH (single-segment catch-all by id)
 router.get("/:id", authMiddleware, getJurnalById);

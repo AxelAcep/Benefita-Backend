@@ -28,7 +28,9 @@ app.use(
     credentials: true,
   }),
 );
-app.use(express.json());
+// Dinaikkan dari default 100kb: commit Import Jurnal mengirim ribuan baris
+// sekaligus dan kena 413 Payload Too Large.
+app.use(express.json({ limit: "5mb" }));
 app.use("/api", router);
 
 app.listen(5500, async () => {

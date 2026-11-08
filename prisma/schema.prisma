@@ -1130,6 +1130,12 @@ model Akun {
   // gak butuh subgrup (flat list di Laba Rugi).
   kategori KategoriAkun?
 
+  // Lapisan pengelompokan beban buat layout "Laba Rugi Rinci" (sheet IS-BI):
+  // beberapa akun digabung jadi satu baris bernama, misal 6.1001+6.1002+
+  // 6.1003 jadi "Gaji, Tunjangan, Bonus, Honorarium, THR, dsb". Nullable:
+  // akun tanpa grup tampil sebagai barisnya sendiri.
+  grupBeban String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -1217,18 +1223,41 @@ enum ModeJurnal {
 // PIUTANG_LAINNYA (Aktiva Lancar) atau AKTIVA_TETAP. LIABILITAS →
 // HUTANG_LANCAR atau HUTANG_JANGKA_PANJANG. MODAL → MODAL_AKUN (satu grup).
 enum KategoriAkun {
+  // Aktiva Lancar
   KAS_BANK
   PIUTANG_USAHA
   PIUTANG_LAINNYA
-  UANG_MUKA
+  PERSEDIAAN
   BEBAN_DIBAYAR_DIMUKA
+  UANG_MUKA
+  AKTIVA_LANCAR_LAINNYA
+
+  // Aktiva Tetap & Tidak Lancar
   AKTIVA_TETAP
+  AKUMULASI_PENYUSUTAN
+  AKTIVA_TIDAK_LANCAR_LAINNYA
+
+  // Hutang Lancar
+  HUTANG_USAHA
   HUTANG_LANCAR
+  HUTANG_BIAYA
+  HUTANG_PAJAK
+  CADANGAN_PROVISI
+
+  // Hutang Jangka Panjang
   HUTANG_JANGKA_PANJANG
+
+  // Modal
   MODAL_AKUN
+
+  // Laba Rugi
+  PENDAPATAN_USAHA
   HARGA_POKOK_JASA
   BEBAN_PENJUALAN
   BEBAN_ADMINISTRASI
+  PENDAPATAN_LAIN
+  BEBAN_LAIN
+  PAJAK_PENGHASILAN
 }
 
 enum StatusJurnal {

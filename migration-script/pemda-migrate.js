@@ -1,4 +1,4 @@
-const mysql = require("mysql2/promise");
+const mysql = require("./lib/mysql-dump");
 const { PrismaClient } = require("@prisma/client");
 
 const prisma = new PrismaClient();

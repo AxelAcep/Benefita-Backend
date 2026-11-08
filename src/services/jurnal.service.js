@@ -164,6 +164,50 @@ async function findOrCreateLabaDitahan(tx) {
   return akun;
 }
 
+// ─────────────────────────────────────────────
+// AGREGASI MUTASI — dipakai semua laporan (Neraca Saldo, Neraca, Laba
+// Rugi, Arus Kas). Satu query groupBy buat SEMUA akun sekaligus, bukan
+// satu aggregate per akun, biar laporan dengan 126 akun gak jadi 126
+// round-trip ke DB.
+// ─────────────────────────────────────────────
+
+function rentangTanggal({ dari, sampai }) {
+  const filter = {};
+  if (dari) filter.gte = new Date(dari);
+  if (sampai) filter.lte = new Date(`${sampai}T23:59:59.999Z`);
+  return Object.keys(filter).length ? filter : undefined;
+}
+
+/**
+ * Total debit & kredit per akun dalam satu rentang tanggal.
+ * @returns {Promise<Map<number, {debit: number, kredit: number}>>}
+ */
+async function mutasiPerAkun({ dari, sampai } = {}) {
+  const tanggal = rentangTanggal({ dari, sampai });
+  const rows = await prisma.jurnalBaris.groupBy({
+    by: ["akunId"],
+    where: {
+      transaksi: {
+        status: { in: ["POSTED", "CLOSED"] },
+        ...(tanggal ? { tanggal } : {}),
+      },
+    },
+    _sum: { debit: true, kredit: true },
+  });
+  const map = new Map();
+  for (const r of rows) {
+    map.set(r.akunId, { debit: Number(r._sum.debit || 0), kredit: Number(r._sum.kredit || 0) });
+  }
+  return map;
+}
+
+const NOL = { debit: 0, kredit: 0 };
+
+/** Saldo akun = saldoAwal + mutasi bersih, sesuai normal balance jenisnya. */
+function saldoAkun(akun, mutasi = NOL) {
+  return Number(akun.saldoAwal) + mutasiBersih(akun.jenis, mutasi.debit, mutasi.kredit);
+}
+
 module.exports = {
   prisma,
   isDebitNormal,
@@ -173,4 +217,7 @@ module.exports = {
   validasiBarisJurnal,
   createJurnalTransaksi,
   findOrCreateLabaDitahan,
+  rentangTanggal,
+  mutasiPerAkun,
+  saldoAkun,
 };

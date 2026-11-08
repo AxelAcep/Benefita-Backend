@@ -92,6 +92,21 @@ function parseLineOfBusiness(raw, nameToId) {
 }
 
 async function main() {
+  // "Energi" dan "IT" tidak ada di tabel `line_bisnis` MySQL (dulu ditambah
+  // manual di DB lama, lini_bisnis.id 34 & 35) — upsert dulu biar mapping
+  // TEXT_PREFIX_MAP di bawah ketemu.
+  console.log("Ensuring 'Energi' & 'IT' ada di master lini_bisnis...");
+  await prisma.liniBisnis.upsert({
+    where: { nama: "Energi" },
+    update: {},
+    create: { nama: "Energi" },
+  });
+  await prisma.liniBisnis.upsert({
+    where: { nama: "IT" },
+    update: {},
+    create: { nama: "IT" },
+  });
+
   console.log("Loading master lini_bisnis...");
   const master = await prisma.liniBisnis.findMany({
     select: { id: true, nama: true },

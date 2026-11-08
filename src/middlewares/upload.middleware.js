@@ -89,10 +89,15 @@ const uploadRequestKeuangan = createUpload("uploads/request-keuangan", [
   ".xlsx",
 ]);
 
+// Import jurnal keuangan — khusus Excel, file cuma dipakai sekali buat
+// parsing lalu dihapus controller-nya.
+const uploadImportJurnal = createUpload("uploads/import-jurnal", [".xlsx", ".xls"]);
+
 module.exports = {
   upload,
   uploadPegawai,
   uploadIzin,
   uploadKonfirmasi,
   uploadRequestKeuangan,
+  uploadImportJurnal,
 };

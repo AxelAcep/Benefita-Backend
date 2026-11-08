@@ -12,6 +12,8 @@ const publicControllers = require("./public.controller");
 const konfirmasiControllers = require("./konfirmasi.controller");
 const lspControllers = require("./lsp.controller");
 const jurnalControllers = require("./jurnal.controller");
+const laporanControllers = require("./laporan.controller");
+const importJurnalControllers = require("./import-jurnal.controller");
 
 module.exports = {
   ...userControllers,
@@ -28,4 +30,6 @@ module.exports = {
   ...konfirmasiControllers,
   ...lspControllers,
   ...jurnalControllers,
+  ...laporanControllers,
+  ...importJurnalControllers,
 };
