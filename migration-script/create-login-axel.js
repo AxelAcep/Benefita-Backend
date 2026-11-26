@@ -7,7 +7,7 @@ const bcrypt = require("bcrypt");
 const prisma = new PrismaClient();
 
 async function main() {
-  const hashed = await bcrypt.hash("123", 12);
+  const hashed = await bcrypt.hash("axel123", 12);
 
   const pegawai = await prisma.pegawai.create({
     data: {
@@ -28,7 +28,7 @@ async function main() {
 
   console.log("✅ Pegawai:", pegawai.id, pegawai.nama);
   console.log("✅ User:", user.id, user.email, user.phone, user.role);
-  console.log("\nLogin dengan email: axelsebayang456@gmail.com, password: 123");
+  console.log("\nLogin dengan email: axelsebayang456@gmail.com, password: axel123");
 }
 
 main()

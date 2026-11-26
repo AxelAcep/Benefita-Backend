@@ -75,6 +75,11 @@ async function main() {
         sisaCuti: row.UserCuti ? parseInt(row.UserCuti) : null,
         statusHarian: row.UserDaiStat != null ? String(row.UserDaiStat) : null,
         userStatus: row.UserStatus || null,
+        // Pegawai.statusAktif bawaannya false dan dulu tidak pernah diisi di
+        // sini, sehingga seluruh pegawai hasil migrasi menjadi tidak aktif.
+        // Nilainya ada di UserStatus: "Aktif" atau kosong.
+        statusAktif:
+          String(row.UserStatus || "").trim().toLowerCase() === "aktif",
         kodeDepartemen: row.UserDep || null,
         instansi: row.UserInst || null,
         userData: row.UserData || null,

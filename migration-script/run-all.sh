@@ -51,7 +51,15 @@ run perusahaanFixLini.js
 run pesertaMigrate.js
 run neracaMigration.js
 run umkMigration.js
-for n in 13 14 15 16 17 18 19 21 22 23 24 25; do
+# Tahun PROPER yang dijalankan. Bisa ditimpa lewat env, misalnya saat satu
+# dump tidak memuat semua tabelnya:
+#
+#   PROPER_TAHUN="13 14 15 16 17 18 19 21 22 23" bash migration-script/run-all.sh
+#   MYSQL_DUMP=../otkhneyd_benefita_fixed.sql PROPER_TAHUN="24 25" bash migration-script/run-all.sh
+#
+# Dump produksi 26 Nov 2026 tidak lagi memuat proper24 dan proper25,
+# sementara dump 1 Okt 2026 masih punya keduanya berikut datanya.
+for n in ${PROPER_TAHUN:-13 14 15 16 17 18 19 21 22 23 24 25}; do
   run "proper/proper$n.js"
 done
 
