@@ -62,6 +62,28 @@ const createHotel = async (req, res) => {
 /**
  * GET ALL + PAGINATION + FILTER + SEARCH
  */
+/**
+ * Daftar kota yang benar-benar ada di tabel hotel, untuk mengisi dropdown
+ * filter. Sebelumnya frontend mengambilnya dari file data dummy, jadi hotel
+ * di kota yang tidak ada di file itu tidak pernah bisa difilter.
+ */
+const getHotelKotaList = async (req, res) => {
+  try {
+    const rows = await prisma.hotel.findMany({
+      distinct: ["kota"],
+      select: { kota: true },
+      orderBy: { kota: "asc" },
+    });
+
+    const kota = rows.map((r) => r.kota).filter(Boolean);
+
+    return res.json({ data: kota });
+  } catch (err) {
+    console.error("Gagal mengambil daftar kota hotel:", err);
+    return res.status(500).json({ message: "Gagal mengambil daftar kota." });
+  }
+};
+
 const getAllHotels = async (req, res) => {
   try {
     let { page = 1, limit = 10, kota, search } = req.query;
@@ -1651,6 +1673,7 @@ const getTrainerOptions = async (req, res) => {
 module.exports = {
   createHotel,
   getAllHotels,
+  getHotelKotaList,
   getHotelById,
   updateHotel,
   deleteHotel,

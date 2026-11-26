@@ -3,6 +3,7 @@ const router = express.Router();
 const {
   createHotel,
   getAllHotels,
+  getHotelKotaList,
   getHotelById,
   updateHotel,
   deleteHotel,
@@ -47,6 +48,9 @@ router.get("/trainer/list", getTrainerOptions); // ⚠️ harus di atas /:id
 router.post("/hotel", authMiddleware, createHotel);
 router.put("/hotel/:id", authMiddleware, updateHotel);
 router.get("/hotel", authMiddleware, getAllHotels);
+// Harus didaftarkan SEBELUM "/hotel/:id", kalau tidak "kota" ikut tertangkap
+// sebagai nilai :id dan permintaannya nyasar ke getHotelById.
+router.get("/hotel/kota", authMiddleware, getHotelKotaList);
 router.get("/hotel/:id", authMiddleware, getHotelById);
 
 router.post("/trainer", authMiddleware, createTrainer);
