@@ -9,22 +9,23 @@ const {
   deleteKonfirmasi,
 } = require("../controllers");
 const { authMiddleware } = require("../middlewares/auth.middleware");
+const { authorize } = require("../middlewares/permission.middleware");
 const { uploadKonfirmasi } = require("../middlewares/upload.middleware");
 
 router.post(
   "/",
-  authMiddleware,
+  authMiddleware, authorize("input", "create"),
   uploadKonfirmasi.single("file"),
   createKonfirmasi,
 );
-router.get("/", authMiddleware, getListKonfirmasi);
-router.get("/:id", authMiddleware, getKonfirmasiById);
+router.get("/", authMiddleware, authorize("input", "read"), getListKonfirmasi);
+router.get("/:id", authMiddleware, authorize("input", "read"), getKonfirmasiById);
 router.put(
   "/:id",
-  authMiddleware,
+  authMiddleware, authorize("input", "update"),
   uploadKonfirmasi.single("file"),
   updateKonfirmasi,
 );
-router.delete("/:id", authMiddleware, deleteKonfirmasi);
+router.delete("/:id", authMiddleware, authorize("input", "delete"), deleteKonfirmasi);
 
 module.exports = router;

@@ -2,6 +2,7 @@
 const express = require("express");
 const router = express.Router();
 const { authMiddleware, authorizeRole } = require("../middlewares/auth.middleware");
+const { authorize } = require("../middlewares/permission.middleware");
 const { uploadRequestKeuangan } = require("../middlewares/upload.middleware");
 
 const {
@@ -38,57 +39,57 @@ const {
 // (FINANCE, SUPER_ADMIN), gak bikin role baru.
 const APPROVER_ROLES = ["FINANCE", "SUPER_ADMIN"];
 
-router.get("/pendapatan", authMiddleware, getPendapatan);
-router.get("/piutang", authMiddleware, getPiutang);
-router.get("/piutang/:noJadwal/detail", authMiddleware, getDetailPiutang);
+router.get("/pendapatan", authMiddleware, authorize("accounting", "read"), getPendapatan);
+router.get("/piutang", authMiddleware, authorize("accounting", "read"), getPiutang);
+router.get("/piutang/:noJadwal/detail", authMiddleware, authorize("accounting", "read"), getDetailPiutang);
 
-router.post("/neraca", authMiddleware, createNeraca);
-router.get("/neraca", authMiddleware, getNeracaPagination);
-router.put("/neraca/:id", authMiddleware, updateNeraca);
-router.delete("/neraca/:id", authMiddleware, deleteNeraca);
+router.post("/neraca", authMiddleware, authorize("accounting", "create"), createNeraca);
+router.get("/neraca", authMiddleware, authorize("accounting", "read"), getNeracaPagination);
+router.put("/neraca/:id", authMiddleware, authorize("accounting", "update"), updateNeraca);
+router.delete("/neraca/:id", authMiddleware, authorize("accounting", "delete"), deleteNeraca);
 
 // routes/jenisBiaya.js
-router.get("/jenis-biaya", authMiddleware, getJenisBiaya);
+router.get("/jenis-biaya", authMiddleware, authorize("accounting", "read"), getJenisBiaya);
 
-router.get("/laporan-hasil", authMiddleware, getLaporanHasilUsaha);
+router.get("/laporan-hasil", authMiddleware, authorize("accounting", "read"), getLaporanHasilUsaha);
 
-router.get("/umk", authMiddleware, getUmk);
-router.post("/umk", authMiddleware, createUmk);
-router.put("/umk/:id", authMiddleware, updateUmk);
-router.get("/umk/:id", authMiddleware, getUmkById);
-router.get("/pegawai", authMiddleware, getPegawaiUmk);
+router.get("/umk", authMiddleware, authorize("accounting", "read"), getUmk);
+router.post("/umk", authMiddleware, authorize("accounting", "create"), createUmk);
+router.put("/umk/:id", authMiddleware, authorize("accounting", "update"), updateUmk);
+router.get("/umk/:id", authMiddleware, authorize("accounting", "read"), getUmkById);
+router.get("/pegawai", authMiddleware, authorize("accounting", "read"), getPegawaiUmk);
 
 // Master Akun
-router.post("/akun", authMiddleware, createAkun);
-router.get("/akun", authMiddleware, getAkunList);
-router.get("/akun/:id", authMiddleware, getAkunById);
-router.put("/akun/:id", authMiddleware, updateAkun);
-router.patch("/akun/:id/status", authMiddleware, toggleAkunStatus);
+router.post("/akun", authMiddleware, authorize("accounting", "create"), createAkun);
+router.get("/akun", authMiddleware, authorize("accounting", "read"), getAkunList);
+router.get("/akun/:id", authMiddleware, authorize("accounting", "read"), getAkunById);
+router.put("/akun/:id", authMiddleware, authorize("accounting", "update"), updateAkun);
+router.patch("/akun/:id/status", authMiddleware, authorize("accounting", "update"), toggleAkunStatus);
 
 // Pengeluaran & Pemasukan
 router.post(
   "/request-keuangan",
-  authMiddleware,
+  authMiddleware, authorize("accounting", "create"),
   uploadRequestKeuangan.single("buktiFile"),
   createRequestKeuangan,
 );
-router.get("/request-keuangan", authMiddleware, getRequestKeuanganList);
-router.get("/request-keuangan/:id", authMiddleware, getRequestKeuanganById);
+router.get("/request-keuangan", authMiddleware, authorize("accounting", "read"), getRequestKeuanganList);
+router.get("/request-keuangan/:id", authMiddleware, authorize("accounting", "read"), getRequestKeuanganById);
 router.put(
   "/request-keuangan/:id",
-  authMiddleware,
+  authMiddleware, authorize("accounting", "update"),
   uploadRequestKeuangan.single("buktiFile"),
   updateRequestKeuangan,
 );
 router.patch(
   "/request-keuangan/:id/approve",
-  authMiddleware,
+  authMiddleware, authorize("accounting", "update"),
   authorizeRole(...APPROVER_ROLES),
   approveRequestKeuangan,
 );
 router.patch(
   "/request-keuangan/:id/reject",
-  authMiddleware,
+  authMiddleware, authorize("accounting", "update"),
   authorizeRole(...APPROVER_ROLES),
   rejectRequestKeuangan,
 );

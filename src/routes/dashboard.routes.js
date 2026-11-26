@@ -7,11 +7,12 @@ const {
   getKalenderTraining,
 } = require("../controllers");
 const { authenticate } = require("../middlewares/auth.middleware");
+const { authorize } = require("../middlewares/permission.middleware");
 const { authMiddleware } = require("../middlewares/auth.middleware");
 
-router.get("/marketing-activity", authMiddleware, getMarketingActivity);
-router.get("/kehadiran", authMiddleware, getKehadiran);
-router.get("/jadwal-fix", authMiddleware, getJadwalFix);
-router.get("/kalender-training", authMiddleware, getKalenderTraining);
+router.get("/marketing-activity", authMiddleware, authorize("dashboard", "read"), getMarketingActivity);
+router.get("/kehadiran", authMiddleware, authorize("dashboard", "read"), getKehadiran);
+router.get("/jadwal-fix", authMiddleware, authorize("dashboard", "read"), getJadwalFix);
+router.get("/kalender-training", authMiddleware, authorize("dashboard", "read"), getKalenderTraining);
 
 module.exports = router;

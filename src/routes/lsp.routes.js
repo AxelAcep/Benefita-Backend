@@ -25,10 +25,10 @@ const {
 const { authMiddleware } = require("../middlewares/auth.middleware");
 const { authorize } = require("../middlewares/permission.middleware");
 
-router.post("/tuk", authMiddleware, createTUK);
-router.get("/tuk", authMiddleware, getTUKList);
-router.get("/tuk/:id", authMiddleware, getTUKById);
-router.put("/tuk/:id", authMiddleware, updateTUK);
+router.post("/tuk", authMiddleware, authorize("training", "create"), createTUK);
+router.get("/tuk", authMiddleware, authorize("training", "read"), getTUKList);
+router.get("/tuk/:id", authMiddleware, authorize("training", "read"), getTUKById);
+router.put("/tuk/:id", authMiddleware, authorize("training", "update"), updateTUK);
 router.delete(
   "/tuk/:id",
   authMiddleware,
@@ -36,10 +36,10 @@ router.delete(
   deleteTUK,
 );
 
-router.post("/asesor", authMiddleware, createAsesor);
-router.get("/asesor", authMiddleware, getAsesorList);
-router.get("/asesor/:id", authMiddleware, getAsesorById);
-router.put("/asesor/:id", authMiddleware, updateAsesor);
+router.post("/asesor", authMiddleware, authorize("training", "create"), createAsesor);
+router.get("/asesor", authMiddleware, authorize("training", "read"), getAsesorList);
+router.get("/asesor/:id", authMiddleware, authorize("training", "read"), getAsesorById);
+router.put("/asesor/:id", authMiddleware, authorize("training", "update"), updateAsesor);
 router.delete(
   "/asesor/:id",
   authMiddleware,
@@ -47,24 +47,24 @@ router.delete(
   deleteAsesor,
 );
 
-router.get("/peserta-uji", authMiddleware, getPesertaUjiList);
-router.get("/peserta-uji/:id", authMiddleware, getPesertaUjiById);
+router.get("/peserta-uji", authMiddleware, authorize("training", "read"), getPesertaUjiList);
+router.get("/peserta-uji/:id", authMiddleware, authorize("training", "read"), getPesertaUjiById);
 router.patch(
   "/peserta-uji/:id/checklist",
-  authMiddleware,
+  authMiddleware, authorize("training", "update"),
   updatePesertaUjiChecklist,
 );
 router.patch(
   "/peserta-uji/:id/assign",
-  authMiddleware,
+  authMiddleware, authorize("training", "update"),
   assignPesertaUjiPelaksanaan,
 );
 router.patch(
   "/peserta-uji/:id/hasil",
-  authMiddleware,
+  authMiddleware, authorize("training", "update"),
   updatePesertaUjiHasil,
 );
 
-router.get("/laporan/klhk", authMiddleware, getLaporanKlhk);
+router.get("/laporan/klhk", authMiddleware, authorize("training", "read"), getLaporanKlhk);
 
 module.exports = router;

@@ -43,31 +43,32 @@ const {
   getPerusahaanCustomerList,
 } = require("../controllers");
 const { authMiddleware } = require("../middlewares/auth.middleware");
+const { authorize } = require("../middlewares/permission.middleware");
 const { upload } = require("../middlewares/upload.middleware");
 
 // Route tanpa parameter
-router.get("/perusahaan", authMiddleware, getTabPerusahaanList);
-router.post("/perusahaan", authMiddleware, createTabPerusahaan);
+router.get("/perusahaan", authMiddleware, authorize("database", "read"), getTabPerusahaanList);
+router.post("/perusahaan", authMiddleware, authorize("database", "create"), createTabPerusahaan);
 
 // Daftar perusahaan Tbk (kategoriCpn mengandung "Tbk")
-router.get("/perusahaan-tbk", authMiddleware, getPerusahaanTbkList);
+router.get("/perusahaan-tbk", authMiddleware, authorize("database", "read"), getPerusahaanTbkList);
 
 // Daftar perusahaan yang punya riwayat rating PROPER
-router.get("/perusahaan-proper", authMiddleware, getPerusahaanProperList);
+router.get("/perusahaan-proper", authMiddleware, authorize("database", "read"), getPerusahaanProperList);
 
 // Daftar perusahaan yang kategoriCpn-nya mengandung "ISO"
-router.get("/perusahaan-iso", authMiddleware, getPerusahaanIsoList);
+router.get("/perusahaan-iso", authMiddleware, authorize("database", "read"), getPerusahaanIsoList);
 
 // Daftar perusahaan by Prioritas MA / Prioritas AE (rentang huruf A–E)
-router.get("/perusahaan-prioritas", authMiddleware, getPerusahaanPrioritasList);
+router.get("/perusahaan-prioritas", authMiddleware, authorize("database", "read"), getPerusahaanPrioritasList);
 
 // Daftar perusahaan yang field vendor-nya keisi (bukan null/kosong)
-router.get("/perusahaan-vendor", authMiddleware, getPerusahaanVendorList);
+router.get("/perusahaan-vendor", authMiddleware, authorize("database", "read"), getPerusahaanVendorList);
 
 // Daftar semua perusahaan diurutkan berdasarkan alamat
 router.get(
   "/perusahaan-by-alamat",
-  authMiddleware,
+  authMiddleware, authorize("database", "read"),
   getPerusahaanByAlamatList,
 );
 
@@ -75,117 +76,117 @@ router.get(
 // PROPER, PIC ENV/CSR/TSM/EPM
 router.get(
   "/pelatihan-tahun-options",
-  authMiddleware,
+  authMiddleware, authorize("database", "read"),
   getPelatihanTahunOptions,
 );
 router.get(
   "/perusahaan-customer",
-  authMiddleware,
+  authMiddleware, authorize("database", "read"),
   getPerusahaanCustomerList,
 );
 
 // Route spesifik harus didefinisikan sebelum route dengan parameter dinamis
 router.get(
   "/perusahaan/:perusahaanId/hak-akses",
-  authMiddleware,
+  authMiddleware, authorize("database", "read"),
   getHakAksesPerusahaan,
 );
-router.put("/perusahaan/hak-akses", authMiddleware, editHakAksesPerusahaan);
+router.put("/perusahaan/hak-akses", authMiddleware, authorize("database", "update"), editHakAksesPerusahaan);
 
 // Route dengan parameter dinamis
-router.get("/perusahaan/:noInduk", authMiddleware, getOnePerusahaan);
-router.put("/perusahaan/:noInduk", authMiddleware, updatePerusahaan);
+router.get("/perusahaan/:noInduk", authMiddleware, authorize("database", "read"), getOnePerusahaan);
+router.put("/perusahaan/:noInduk", authMiddleware, authorize("database", "update"), updatePerusahaan);
 
 router.get(
   "/perusahaan/:noInduk/contact-person",
-  authMiddleware,
+  authMiddleware, authorize("database", "read"),
   getContactPersonList,
 );
 router.get(
   "/perusahaan/:noInduk/contact-person/:kode",
-  authMiddleware,
+  authMiddleware, authorize("database", "read"),
   getOneContactPerson,
 );
 router.post(
   "/perusahaan/:noInduk/contact-person",
-  authMiddleware,
+  authMiddleware, authorize("database", "create"),
   createContactPerson,
 );
 router.put(
   "/perusahaan/:noInduk/contact-person/:kode",
-  authMiddleware,
+  authMiddleware, authorize("database", "update"),
   updateContactPerson,
 );
 router.delete(
   "/perusahaan/:noInduk/contact-person/:kode",
-  authMiddleware,
+  authMiddleware, authorize("database", "delete"),
   deleteContactPerson,
 );
 
 router.get(
   "/perusahaan/:noInduk/daily-activity",
-  authMiddleware,
+  authMiddleware, authorize("database", "read"),
   getDailyActivityList,
 );
 router.get(
   "/perusahaan/:noInduk/daily-activity/:id",
-  authMiddleware,
+  authMiddleware, authorize("database", "read"),
   getOneDailyActivity,
 );
 router.post(
   "/perusahaan/:noInduk/daily-activity",
-  authMiddleware,
+  authMiddleware, authorize("database", "create"),
   createDailyActivity,
 );
 router.put(
   "/perusahaan/:noInduk/daily-activity/:id",
-  authMiddleware,
+  authMiddleware, authorize("database", "update"),
   updateDailyActivity,
 );
 router.delete(
   "/perusahaan/:noInduk/daily-activity/:id",
-  authMiddleware,
+  authMiddleware, authorize("database", "delete"),
   deleteDailyActivity,
 );
-router.get("/perusahaan/:perusahaanId/logs", authMiddleware, getLogPerusahaan);
+router.get("/perusahaan/:perusahaanId/logs", authMiddleware, authorize("database", "read"), getLogPerusahaan);
 
-router.post("/perusahaan/pos", authMiddleware, createPosPerusahaan);
-router.get("/perusahaan/pos/:idPerusahaan", authMiddleware, getPosPerusahaan);
+router.post("/perusahaan/pos", authMiddleware, authorize("database", "create"), createPosPerusahaan);
+router.get("/perusahaan/pos/:idPerusahaan", authMiddleware, authorize("database", "read"), getPosPerusahaan);
 router.put(
   "/perusahaan/pos/:idPerusahaan",
-  authMiddleware,
+  authMiddleware, authorize("database", "update"),
   updatePosPerusahaan,
 );
-router.delete("/perusahaan/pos", authMiddleware, deletePosPerusahaan);
+router.delete("/perusahaan/pos", authMiddleware, authorize("database", "delete"), deletePosPerusahaan);
 
 router.post(
   "/penawaran",
-  authMiddleware,
+  authMiddleware, authorize("database", "create"),
   upload.single("file"),
   createPenawaran,
 );
-router.get("/penawaran/:perusahaanId", authMiddleware, getPenawaran);
-router.get("/penawaran/:id", authMiddleware, getPenawaranById);
+router.get("/penawaran/:perusahaanId", authMiddleware, authorize("database", "read"), getPenawaran);
+router.get("/penawaran/:id", authMiddleware, authorize("database", "read"), getPenawaranById);
 router.put(
   "/penawaran/:id",
-  authMiddleware,
+  authMiddleware, authorize("database", "update"),
   upload.single("file"),
   updatePenawaran,
 );
-router.delete("/penawaran/:id", authMiddleware, deletePenawaran);
+router.delete("/penawaran/:id", authMiddleware, authorize("database", "delete"), deletePenawaran);
 
-router.post("/permohonan-hak-akses", authMiddleware, createPermohonanHakAkses);
-router.get("/permohonan-hak-akses", authMiddleware, getPermohonanHakAkses);
+router.post("/permohonan-hak-akses", authMiddleware, authorize("database", "create"), createPermohonanHakAkses);
+router.get("/permohonan-hak-akses", authMiddleware, authorize("database", "read"), getPermohonanHakAkses);
 router.patch(
   "/permohonan-hak-akses/:id/status",
-  authMiddleware,
+  authMiddleware, authorize("database", "update"),
   updateStatusPermohonan,
 );
 
-router.get("/perubahan-summary", authMiddleware, getLogPerubahanSummary);
+router.get("/perubahan-summary", authMiddleware, authorize("database", "read"), getLogPerubahanSummary);
 
-router.get("/proper-list", authMiddleware, getProperByTahun);
+router.get("/proper-list", authMiddleware, authorize("database", "read"), getProperByTahun);
 
-router.get("/lini-bisnis", authMiddleware, getLiniBisnis);
+router.get("/lini-bisnis", authMiddleware, authorize("database", "read"), getLiniBisnis);
 
 module.exports = router;

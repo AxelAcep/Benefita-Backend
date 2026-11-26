@@ -12,13 +12,14 @@ const {
   updateBiodataPeserta,
 } = require("../controllers");
 const { authMiddleware } = require("../middlewares/auth.middleware");
+const { authorize } = require("../middlewares/permission.middleware");
 const { upload } = require("../middlewares/upload.middleware");
 
-router.get("/jadwal/:noJadwal/peserta", authMiddleware, getPesertaTraining);
-router.get("/peserta/:id", authMiddleware, getPesertaTrainingById);
+router.get("/jadwal/:noJadwal/peserta", authMiddleware, authorize("input", "read"), getPesertaTraining);
+router.get("/peserta/:id", authMiddleware, authorize("input", "read"), getPesertaTrainingById);
 router.post(
   "/jadwal/:noJadwal/peserta",
-  authMiddleware,
+  authMiddleware, authorize("input", "create"),
   upload.fields([
     { name: "fileBuktiPembayaran", maxCount: 1 },
     { name: "filePendaftaran", maxCount: 1 },
@@ -27,7 +28,7 @@ router.post(
 );
 router.put(
   "/peserta/:id",
-  authMiddleware,
+  authMiddleware, authorize("input", "update"),
   upload.fields([
     { name: "fileBuktiPembayaran", maxCount: 1 },
     { name: "filePendaftaran", maxCount: 1 },
@@ -41,19 +42,19 @@ router.patch("/peserta/:id/biodata", updateBiodataPeserta);
 // Peserta Final — prasyarat buat didaftarkan ke uji kompetensi (LSP)
 router.patch(
   "/peserta/:id/final",
-  authMiddleware,
+  authMiddleware, authorize("input", "update"),
   updateStatusFinalPeserta,
 );
 
 // Bridge ke LSP: daftarkan peserta (Final) ke uji kompetensi
 router.get(
   "/skema-kualifikasi/list",
-  authMiddleware,
+  authMiddleware, authorize("input", "read"),
   getSkemaKualifikasiOptions,
 );
 router.post(
   "/peserta-uji/dari-training",
-  authMiddleware,
+  authMiddleware, authorize("input", "create"),
   createPesertaUjiFromTraining,
 );
 
