@@ -82,10 +82,27 @@ const createUser = async (req, res) => {
     const { phone, email, password, role, nama, jabatan, departemen } =
       req.body;
 
-    if (
-      (!email || !phone || !password || !role || !nama || !jabatan, !departemen)
-    ) {
-      return res.status(400).json({ message: "Semua field wajib diisi" });
+    // Versi lama memakai operator koma di dalam kurung:
+    //   (!email || !phone || ... || !jabatan, !departemen)
+    // Seluruh ruas kiri dievaluasi lalu dibuang, sehingga yang menentukan
+    // hanya !departemen. Permintaan tanpa email, password, atau role pun
+    // lolos asalkan departemen terisi.
+    const wajib = { email, phone, password, role, nama, jabatan, departemen };
+    const kosong = Object.entries(wajib)
+      .filter(([, nilai]) => !nilai)
+      .map(([kunci]) => kunci);
+
+    if (kosong.length > 0) {
+      return res
+        .status(400)
+        .json({ message: `Field wajib belum diisi: ${kosong.join(", ")}` });
+    }
+
+    // Role harus benar-benar ada di tabel. Tanpa ini, kolom role bisa diisi
+    // teks apa pun dan penjagaan authorize() tidak akan menemukan barisnya.
+    const roleAda = await prisma.role.findUnique({ where: { kode: role } });
+    if (!roleAda) {
+      return res.status(400).json({ message: `Role ${role} tidak dikenal.` });
     }
 
     const existingUser = await prisma.user.findFirst({
