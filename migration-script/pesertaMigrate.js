@@ -186,7 +186,11 @@ async function main() {
         fee: row.Fee || null,
         noIndukPerusahaan: resolvedNoInduk,
         noJadwal,
-        accExecutive: row.PesRegisBy || null,
+        // PesAccRep berisi kode Account Executive (SL, EE, NW, ...), sama
+        // dengan Pegawai.userData. Sebelumnya kolom ini diisi PesRegisBy,
+        // yang nilainya "." untuk hampir semua baris, sehingga kolom Fix
+        // dan Ten pada dashboard tidak pernah bisa dihitung per AE.
+        accExecutive: row.PesAccRep ? String(row.PesAccRep).trim() : null,
         ujian: row.PesStatUji || null,
         noInvUjian: row.PesinvoiceUji || null,
         noKwtUjian: row.PeskwitansiUji || null,

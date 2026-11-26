@@ -37,6 +37,44 @@ function getDayKey(dateStr) {
   return ["minggu", "senin", "selasa", "rabu", "kamis", "jumat", "sabtu"][day];
 }
 
+/**
+ * Jumlah perusahaan yang akunnya dipegang tiap pegawai, per bidang.
+ *
+ * Inilah sumber kolom ENV/CSR/TSM/EPM pada Monitoring Aktivitas Marketing.
+ * Sebelumnya kolom itu menghitung DailyActivity bulan berjalan menurut
+ * kategori, sehingga hasilnya puluhan — padahal web lama menampilkan
+ * ratusan, karena yang dihitung adalah portofolio perusahaan.
+ *
+ * TabPerusahaan.acc dan kerabatnya menyimpan riwayat dipisah titik koma
+ * dengan entri terbaru di depan, berbentuk <dua huruf><yymmdd>. Dua huruf
+ * pertama itu kode pegawai, yang tersimpan di Pegawai.userData.
+ *
+ * Hasil: { "EE": { env, csr, tsm, epm }, ... }
+ */
+const KOLOM_AKUN = { env: "acc", csr: "accCsr", tsm: "accTsm", epm: "accEpm" };
+
+const hitungPortofolioAkun = async () => {
+  const hasil = {};
+
+  for (const [bidang, kolom] of Object.entries(KOLOM_AKUN)) {
+    const rows = await prisma.$queryRawUnsafe(
+      `SELECT substring(upper(trim("${kolom}")) from '^[A-Z]{2}') AS kode,
+              count(*)::int AS jumlah
+         FROM "TabPerusahaan"
+        WHERE "${kolom}" IS NOT NULL AND trim("${kolom}") <> ''
+        GROUP BY 1`,
+    );
+
+    for (const r of rows) {
+      if (!r.kode) continue;
+      hasil[r.kode] ??= { env: 0, csr: 0, tsm: 0, epm: 0 };
+      hasil[r.kode][bidang] = r.jumlah;
+    }
+  }
+
+  return hasil;
+};
+
 const getMarketingActivity = async (req, res) => {
   try {
     const { monday, friday } = getCurrentWeekRange();
@@ -55,26 +93,22 @@ const getMarketingActivity = async (req, res) => {
     const mondayStr = monday.toISOString().split("T")[0];
     const fridayStr = friday.toISOString().split("T")[0];
 
-    const [weekActivities, monthActivities, jadwalList] = await Promise.all([
+    const [weekActivities, portofolio, jadwalList] = await Promise.all([
       prisma.dailyActivity.findMany({
         where: {
           pegawaiId: { in: pegawaiIds },
           tanggal: { gte: mondayStr, lte: fridayStr },
         },
       }),
-      prisma.dailyActivity.findMany({
-        where: {
-          pegawaiId: { in: pegawaiIds },
-          kategori: { in: ["ENV", "CSR", "TSM", "EPM"] },
-          createdAt: { gte: monthStart, lte: monthEnd },
-        },
-      }),
+      hitungPortofolioAkun(),
       prisma.jadwalTraining.findMany({
         where: {
-          status: { in: ["TERKONFIRMASI", "TENTATIVE"] },
+          // Nilai yang tersimpan "TENTATIF", bukan "TENTATIVE". Salah eja
+          // ini membuat kolom TEN selalu bernilai nol.
+          status: { in: ["TERKONFIRMASI", "TENTATIF"] },
           tglMulai: { gte: monthStart, lte: monthEnd },
         },
-        include: { peserta: true },
+        include: { peserta: { select: { accExecutive: true } } },
       }),
     ]);
 
@@ -89,21 +123,25 @@ const getMarketingActivity = async (req, res) => {
           if (key in harian) harian[key]++;
         });
 
-      const kategori = { env: 0, csr: 0, tsm: 0, epm: 0 };
-      monthActivities
-        .filter((a) => a.pegawaiId === pegawai.id)
-        .forEach((a) => {
-          const key = a.kategori.toLowerCase();
-          if (key in kategori) kategori[key]++;
-        });
+      // Kolom ENV/CSR/TSM/EPM adalah jumlah PERUSAHAAN yang akunnya
+      // dipegang AE ini per bidang, bukan jumlah daily. Lihat
+      // hitungPortofolioAkun().
+      const kode = (pegawai.userData || "").trim().toUpperCase();
+      const kategori = portofolio[kode] ?? { env: 0, csr: 0, tsm: 0, epm: 0 };
 
+      // PesertaTraining.accExecutive menyimpan KODE AE (SL, EE, NW, ...),
+      // bukan nama lengkap. Versi lama membandingkannya dengan pegawai.nama,
+      // yang tidak pernah cocok, sehingga Fix dan Ten selalu nol.
       let fix = 0;
       let ten = 0;
       jadwalList.forEach((j) => {
-        const isAE = j.peserta.some((p) => p.accExecutive === pegawai.nama);
+        if (!kode) return;
+        const isAE = j.peserta.some(
+          (p) => (p.accExecutive || "").trim().toUpperCase() === kode,
+        );
         if (!isAE) return;
         if (j.status === "TERKONFIRMASI") fix++;
-        if (j.status === "TENTATIVE") ten++;
+        if (j.status === "TENTATIF") ten++;
       });
 
       return {
@@ -301,7 +339,7 @@ const getKalenderTraining = async (req, res) => {
         }),
       },
       include: {
-        peserta: { select: { id: true } },
+        peserta: { select: { status: true } },
         trainers: { include: { trainer: { select: { nama: true } } } },
         judulTraining: { select: { tipe: true } },
       },
@@ -345,8 +383,9 @@ const getKalenderTraining = async (req, res) => {
           ? "hybrid"
           : "hotel";
 
-      // TEN & FIX dari peserta (bisa disesuaikan nanti)
-      const totalPeserta = j.peserta.length;
+      const ten = j.peserta.filter((p) => p.status === "TENTATIF").length;
+      const fix = j.peserta.filter((p) => p.status === "FIX").length;
+      const totalPeserta = ten + fix;
       const trainers = j.trainers.map((t) => t.trainer.nama);
 
       return {
@@ -361,8 +400,8 @@ const getKalenderTraining = async (req, res) => {
         lokasiType,
         lokasiDetail: j.lokasiDetail ?? j.kota,
         biaya: j.biaya,
-        ten: 0, // bisa diisi dari PesertaTraining nanti
-        fix: totalPeserta,
+        ten,
+        fix,
         peserta: totalPeserta,
         trainers,
         tglMulai: j.tglMulai,
