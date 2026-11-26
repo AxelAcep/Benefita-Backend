@@ -14,6 +14,7 @@ const lspControllers = require("./lsp.controller");
 const jurnalControllers = require("./jurnal.controller");
 const laporanControllers = require("./laporan.controller");
 const importJurnalControllers = require("./import-jurnal.controller");
+const permissionControllers = require("./permission.controller");
 
 module.exports = {
   ...userControllers,
@@ -32,4 +33,5 @@ module.exports = {
   ...jurnalControllers,
   ...laporanControllers,
   ...importJurnalControllers,
+  ...permissionControllers,
 };

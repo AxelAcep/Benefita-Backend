@@ -1348,3 +1348,24 @@ model PeriodeAkuntansi {
 
   @@map("periode_akuntansi")
 }
+
+/// Matriks hak akses: satu baris per (role, modul), empat kolom CRUD.
+/// Diisi lewat halaman admin berupa ceklis, bukan hardcode di kode.
+/// `modul` sengaja String, bukan enum, supaya granularitasnya bisa
+/// dipertajam dari level kelompok ("training") ke level halaman
+/// ("training.tuk") tanpa perlu migrasi.
+model Permission {
+  id     String     @id @default(cuid())
+  role   RoleStatus
+  modul  String
+  create Boolean    @default(false)
+  read   Boolean    @default(false)
+  update Boolean    @default(false)
+  delete Boolean    @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([role, modul])
+  @@map("permission")
+}
