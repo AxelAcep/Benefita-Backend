@@ -74,6 +74,7 @@ const getJadwalPesertaPublic = async (req, res) => {
         tglMulai: true,
         metode: true,
         peserta: {
+          where: { status: "FIX" },
           select: {
             id: true,
             nama: true,

@@ -730,14 +730,10 @@ const getListPerusahaan = async (req, res) => {
  * REKAP EVALUASI PELATIHAN — ADMIN (PROTECTED)
  *
  * Ringkasan hasil evaluasi peserta untuk 1 jadwal training: total peserta vs
- * total yang sudah isi evaluasi, rata-rata 6 nilai (dibulatkan 1 desimal),
- * dan kumpulan komentar bebas (manfaat untuk peserta/perusahaan). BUKAN
- * daftar per-peserta satu-satu.
- *
- * EvaluasiPelatihan tidak punya field noJadwal langsung — filter lewat
- * relasi pesertaTraining.noJadwal. Relation filter ini didukung penuh oleh
- * Prisma aggregate/count, jadi rata-rata dihitung pakai _avg langsung
- * (bukan findMany + hitung manual di JS).
+ * total yang sudah isi evaluasi, nilai per aspek, dan komentar peserta.
+ * Respons baru digabung dengan evaluasi pelaksanaan dan trainer hasil migrasi.
+ * Nilai yang kosong tidak masuk penyebut rata-rata. Respons baru diprioritaskan
+ * jika peserta yang sama juga memiliki evaluasi pelaksanaan lama.
  */
 const getRekapEvaluasi = async (req, res) => {
   try {
@@ -764,53 +760,59 @@ const getRekapEvaluasi = async (req, res) => {
         .json({ success: false, message: "Jadwal Training tidak ditemukan." });
     }
 
-    const [totalPeserta, totalMengisi, avgResult, evaluasiList] =
+    const [totalPeserta, evaluasiBaru, pelaksanaanLama, trainerLama] =
       await Promise.all([
-        prisma.pesertaTraining.count({ where: { noJadwal } }),
-        prisma.evaluasiPelatihan.count({
-          where: { pesertaTraining: { noJadwal } },
-        }),
-        prisma.evaluasiPelatihan.aggregate({
-          where: { pesertaTraining: { noJadwal } },
-          _avg: {
-            nilaiSistematikaMateri: true,
-            nilaiTampilanSlide: true,
-            nilaiAlokasiWaktu: true,
-            nilaiPenerapanMateri: true,
-            nilaiPeningkatanKompetensi: true,
-            nilaiTrainer: true,
-          },
-        }),
+        prisma.pesertaTraining.count({ where: { noJadwal, status: "FIX" } }),
         prisma.evaluasiPelatihan.findMany({
           where: { pesertaTraining: { noJadwal } },
-          select: {
-            manfaatUntukPeserta: true,
-            manfaatUntukPerusahaan: true,
-          },
+        }),
+        prisma.evaluasiPelaksanaan.findMany({ where: { noJadwal } }),
+        prisma.evaluasiTrainer.findMany({
+          where: { noJadwal },
+          include: { trainer: { select: { kode: true, nama: true } } },
+          orderBy: [{ trainer: { nama: "asc" } }, { sumberId: "asc" }],
         }),
       ]);
 
-    // Belum ada yang isi evaluasi → _avg semua field null, default-kan ke 0
-    const round1 = (val) => (val == null ? 0 : Math.round(val * 10) / 10);
-
-    const rataRata = {
-      nilaiSistematikaMateri: round1(avgResult._avg.nilaiSistematikaMateri),
-      nilaiTampilanSlide: round1(avgResult._avg.nilaiTampilanSlide),
-      nilaiAlokasiWaktu: round1(avgResult._avg.nilaiAlokasiWaktu),
-      nilaiPenerapanMateri: round1(avgResult._avg.nilaiPenerapanMateri),
-      nilaiPeningkatanKompetensi: round1(
-        avgResult._avg.nilaiPeningkatanKompetensi,
-      ),
-      nilaiTrainer: round1(avgResult._avg.nilaiTrainer),
+    const pesertaBaru = new Set(evaluasiBaru.map((row) => row.pesertaTrainingId));
+    const pelaksanaan = [
+      ...evaluasiBaru,
+      ...pelaksanaanLama.filter((row) => !pesertaBaru.has(row.pesertaTrainingId)),
+    ];
+    const rata = (rows, field) => {
+      const values = rows.map((row) => row[field]).filter((value) => value != null);
+      if (!values.length) return 0;
+      return Math.round(values.reduce((sum, value) => sum + value, 0) / values.length * 10) / 10;
     };
+    const komentar = (rows, field) =>
+      [...new Set(rows.map((row) => row[field]?.trim()).filter(Boolean))];
+    const responden = (row) => row.pesertaTrainingId != null
+      ? `peserta-${row.pesertaTrainingId}` : `lama-${row.noIndukPesLama}`;
+    const totalMengisi = new Set([...pelaksanaan, ...trainerLama].map(responden)).size;
+    const rataRata = Object.fromEntries([
+      "nilaiSistematikaMateri", "nilaiTampilanSlide", "nilaiAlokasiWaktu",
+      "nilaiPenerapanMateri", "nilaiPeningkatanKompetensi", "nilaiTrainer",
+    ].map((field) => [field, rata(pelaksanaan, field)]));
 
-    const komentarManfaatPeserta = evaluasiList
-      .map((e) => e.manfaatUntukPeserta)
-      .filter((v) => v && v.trim() !== "");
-
-    const komentarManfaatPerusahaan = evaluasiList
-      .map((e) => e.manfaatUntukPerusahaan)
-      .filter((v) => v && v.trim() !== "");
+    const perTrainer = new Map();
+    for (const row of trainerLama) {
+      if (!perTrainer.has(row.trainerKode)) perTrainer.set(row.trainerKode, []);
+      perTrainer.get(row.trainerKode).push(row);
+    }
+    const evaluasiTrainer = [...perTrainer.values()].map((rows) => ({
+      kode: rows[0].trainer.kode,
+      nama: rows[0].trainer.nama,
+      totalMengisi: new Set(rows.map(responden)).size,
+      rataRata: {
+        nilaiPenjelasan: rata(rows, "nilaiPenjelasan"),
+        nilaiPenguasaan: rata(rows, "nilaiPenguasaan"),
+        nilaiSuasana: rata(rows, "nilaiSuasana"),
+      },
+      saran: komentar(rows, "saranTrainer"),
+    }));
+    const saranPelaksanaan = komentar(pelaksanaanLama, "saranPelaksanaan");
+    const komentarManfaatPeserta = komentar(evaluasiBaru, "manfaatUntukPeserta");
+    const komentarManfaatPerusahaan = komentar(evaluasiBaru, "manfaatUntukPerusahaan");
 
     return res.status(200).json({
       success: true,
@@ -825,6 +827,8 @@ const getRekapEvaluasi = async (req, res) => {
         rataRata,
         komentarManfaatPeserta,
         komentarManfaatPerusahaan,
+        saranPelaksanaan,
+        evaluasiTrainer,
       },
     });
   } catch (error) {
@@ -1622,8 +1626,17 @@ const deleteJadwalTraining = async (req, res) => {
 // rentang itu jadi per-hari, dan tiap hari bisa diisi lebih dari 1 trainer.
 // ─────────────────────────────────────────────
 
-// yyyy-mm-dd dari Date/string, dibaca sebagai UTC biar gak geser TZ
+// Kolom @db.Date dan tanggal dari form memakai YYYY-MM-DD tanpa konversi WIB.
 const toDateOnly = (dateInput) => new Date(dateInput).toISOString().slice(0, 10);
+
+// Tanggal mulai/selesai jadwal adalah timestamp dan mengikuti hari kalender WIB.
+const toScheduleDate = (dateInput) =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(dateInput));
 
 // yyyy-mm-dd → Date jam 00:00 UTC (biar konsisten sama kolom @db.Date)
 const toUTCDate = (isoDateStr) => new Date(`${isoDateStr}T00:00:00.000Z`);
@@ -1642,8 +1655,8 @@ const buildDateRange = (startIso, endIso) => {
 // Gabungkan rentang tanggal jadwal dengan data trainer yang sudah diassign
 const getJadwalHariMerged = async (jadwal) => {
   const dates = buildDateRange(
-    toDateOnly(jadwal.tglMulai),
-    toDateOnly(jadwal.tglSelesai),
+    toScheduleDate(jadwal.tglMulai),
+    toScheduleDate(jadwal.tglSelesai),
   );
 
   const rows = await prisma.jadwalTrainingHari.findMany({
@@ -1752,8 +1765,8 @@ const updateJadwalTrainingHari = async (req, res) => {
       });
     }
 
-    const rangeStart = toDateOnly(jadwal.tglMulai);
-    const rangeEnd = toDateOnly(jadwal.tglSelesai);
+    const rangeStart = toScheduleDate(jadwal.tglMulai);
+    const rangeEnd = toScheduleDate(jadwal.tglSelesai);
 
     // Validasi tiap entry sebelum nulis apa pun
     const normalized = [];

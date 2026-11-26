@@ -40,6 +40,7 @@ async function main() {
         hari: safeInt(row.JudHari),
         biayaOffline: safeInt(row.JudBiayaOffline),
         biayaOnline: safeInt(row.JudBiayaOnline),
+        biayaSertifikasi: row.JudBiaya_Uji == null ? null : safeInt(row.JudBiaya_Uji),
         batch: 0,
         brosur: row.File_Pel || null,
       };

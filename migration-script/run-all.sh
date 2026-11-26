@@ -13,6 +13,7 @@
 #   2. judul-migrate.js      tabjudul -> JudulTraining
 #   3. jadwal-migrate.js     tabjadwal -> JadwalTraining (butuh JudulTraining)
 #   4. trainerData.js        tabtrainer -> Trainer
+#      kalender-trainer-migrate.js -> trainer jadwal dan penugasan per hari
 #   5. perusahaan-rs / pemda / instansi-daerah / sekolah -> TabPerusahaan
 #   6. liniBisnis.js         line_bisnis -> LiniBisnis + LiniBisnisTraining (butuh JudulTraining)
 #   7. perusahaanFixLini.js  isi TabPerusahaan.liniBisnisId (butuh LiniBisnis + TabPerusahaan)
@@ -42,13 +43,18 @@ run migrate.js
 run judul-migrate.js
 run jadwal-migrate.js
 run trainerData.js
+run kalender-trainer-migrate.js
 run perusahaan-rs-migrate.js
 run pemda-migrate.js
 run instansi-daerah-migrate.js
 run sekolah-migrate.js
 run liniBisnis.js
 run perusahaanFixLini.js
+run daily-migrate.js
 run pesertaMigrate.js
+run tanggal-invoice-migrate.js
+run evaluasi-migrate.js
+run sertifikat-migrate.js
 run neracaMigration.js
 run umkMigration.js
 # Tahun PROPER yang dijalankan. Bisa ditimpa lewat env, misalnya saat satu

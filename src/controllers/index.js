@@ -16,6 +16,8 @@ const laporanControllers = require("./laporan.controller");
 const importJurnalControllers = require("./import-jurnal.controller");
 const permissionControllers = require("./permission.controller");
 const roleControllers = require("./role.controller");
+const sertifikatControllers = require("./sertifikat.controller");
+const perusahaanPesertaControllers = require("./perusahaan-peserta.controller");
 
 module.exports = {
   ...userControllers,
@@ -36,4 +38,6 @@ module.exports = {
   ...importJurnalControllers,
   ...permissionControllers,
   ...roleControllers,
+  ...sertifikatControllers,
+  ...perusahaanPesertaControllers,
 };

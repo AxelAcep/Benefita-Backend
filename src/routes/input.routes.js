@@ -10,10 +10,15 @@ const {
   createPesertaUjiFromTraining,
   getBiodataPeserta,
   updateBiodataPeserta,
+  getRekapSertifikat,
+  updateRekapSertifikat,
 } = require("../controllers");
 const { authMiddleware } = require("../middlewares/auth.middleware");
 const { authorize } = require("../middlewares/permission.middleware");
 const { upload } = require("../middlewares/upload.middleware");
+
+router.get("/jadwal/:noJadwal/rekap-sertifikat", authMiddleware, authorize("input", "read"), getRekapSertifikat);
+router.put("/jadwal/:noJadwal/rekap-sertifikat/:id", authMiddleware, authorize("input", "update"), updateRekapSertifikat);
 
 router.get("/jadwal/:noJadwal/peserta", authMiddleware, authorize("input", "read"), getPesertaTraining);
 router.get("/peserta/:id", authMiddleware, authorize("input", "read"), getPesertaTrainingById);

@@ -30,7 +30,13 @@ const getPesertaTraining = async (req, res) => {
         tglMulai: true,
         tglSelesai: true,
         kota: true,
+        batch: true,
+        trainer: true,
+        judulTraining: {
+          select: { biayaOnline: true, biayaOffline: true, biayaSertifikasi: true },
+        },
         peserta: {
+          where: { status: "FIX" },
           select: {
             metode: true, // untuk hitung fix offline / online
           },
@@ -92,7 +98,8 @@ const getPesertaTraining = async (req, res) => {
         select: {
           id: true,
           nama: true,
-          perusahaan: { select: { noInduk: true, company: true } },
+          noHp: true,
+          perusahaan: { select: { noInduk: true, company: true, jenisInstansi: true } },
           accExecutive: true,
           ownEnv: true,
           status: true,
@@ -138,6 +145,11 @@ const getPesertaTraining = async (req, res) => {
         tglMulai: jadwal.tglMulai,
         tglSelesai: jadwal.tglSelesai,
         kota: jadwal.kota,
+        batch: jadwal.batch,
+        trainer: jadwal.trainer,
+        biayaOnline: jadwal.judulTraining.biayaOnline,
+        biayaOffline: jadwal.judulTraining.biayaOffline,
+        biayaSertifikasi: jadwal.judulTraining.biayaSertifikasi,
         pesertaFixOffline,
         pesertaFixOnline,
       },
@@ -168,6 +180,7 @@ const createPesertaTraining = async (req, res) => {
       jabatan,
       alamat,
       noTelp,
+      noHp,
       noFax,
       email,
       alamatPengirimanSertifikat,
@@ -247,6 +260,7 @@ const createPesertaTraining = async (req, res) => {
         jabatan,
         alamat,
         noTelp,
+        noHp,
         noFax,
         email,
         alamatPengirimanSertifikat,
@@ -310,6 +324,7 @@ const updatePesertaTraining = async (req, res) => {
       jabatan,
       alamat,
       noTelp,
+      noHp,
       noFax,
       email,
       alamatPengirimanSertifikat,
@@ -393,6 +408,7 @@ const updatePesertaTraining = async (req, res) => {
         jabatan: jabatan ?? existing.jabatan,
         alamat: alamat ?? existing.alamat,
         noTelp: noTelp ?? existing.noTelp,
+        noHp: noHp ?? existing.noHp,
         noFax: noFax ?? existing.noFax,
         email: email ?? existing.email,
         alamatPengirimanSertifikat:
@@ -416,6 +432,8 @@ const updatePesertaTraining = async (req, res) => {
         infoPenagihan: infoPenagihan ?? existing.infoPenagihan,
         tglBayar: tglBayar ? new Date(tglBayar) : existing.tglBayar,
         noInvoice: noInvoice ?? existing.noInvoice,
+        tanggalInvoice: noInvoice != null && noInvoice !== existing.noInvoice
+          ? null : existing.tanggalInvoice,
         noKwitansi: noKwitansi ?? existing.noKwitansi,
         updateOleh: user.pegawaiId,
         konfirmasiOleh:
@@ -824,6 +842,7 @@ const getEvaluasiContext = async (req, res) => {
         evaluasi: {
           select: { id: true },
         },
+        evaluasiPelaksanaan: { take: 1, select: { id: true } },
       },
     });
 
@@ -838,7 +857,7 @@ const getEvaluasiContext = async (req, res) => {
         pesertaTrainingId: peserta.id,
         nama: peserta.nama,
         jadwalTraining: peserta.jadwalTraining,
-        sudahMengisi: !!peserta.evaluasi,
+        sudahMengisi: !!peserta.evaluasi || peserta.evaluasiPelaksanaan.length > 0,
       },
     });
   } catch (error) {
@@ -900,7 +919,7 @@ const createEvaluasiPelatihan = async (req, res) => {
 
     const peserta = await prisma.pesertaTraining.findUnique({
       where: { id: parsedId },
-      include: { evaluasi: true },
+      include: { evaluasi: true, evaluasiPelaksanaan: { take: 1 } },
     });
 
     if (!peserta) {
@@ -909,7 +928,7 @@ const createEvaluasiPelatihan = async (req, res) => {
         .json({ message: "Peserta Training tidak ditemukan." });
     }
 
-    if (peserta.evaluasi) {
+    if (peserta.evaluasi || peserta.evaluasiPelaksanaan.length > 0) {
       return res
         .status(409)
         .json({ message: "Evaluasi untuk peserta ini sudah pernah diisi." });

@@ -1,3 +1,5 @@
+> Pembaruan 27 November 2026: sebagian status/angka di bawah sudah berubah. Baca [handoff terbaru](../HANDOFF-CLAUDE-2026-11-27.md), terutama migrasi daily yang sudah terisi164251 dan5255 relasi pegawai yang masih terbuka.
+
 # Catatan debugging — 26 November 2026
 
 Keadaan setelah migrasi data produksi dan pemasangan hak akses. Dibaca
