@@ -41,6 +41,7 @@ run() {
 
 run migrate.js
 run judul-migrate.js
+run judul-metadata-repair.js
 run jadwal-migrate.js
 run trainerData.js
 run kalender-trainer-migrate.js
@@ -53,8 +54,12 @@ run perusahaanFixLini.js
 run daily-migrate.js
 run pesertaMigrate.js
 run tanggal-invoice-migrate.js
+run counter-dokumen-migrate.js
 run evaluasi-migrate.js
 run sertifikat-migrate.js
+run bnsp-migrate.js
+run pengajuan-judul-migrate.js
+run surat-migrate.js
 run neracaMigration.js
 run umkMigration.js
 # Tahun PROPER yang dijalankan. Bisa ditimpa lewat env, misalnya saat satu

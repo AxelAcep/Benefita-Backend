@@ -464,240 +464,10 @@ const resolvePerusahaan = async (inputValue) => {
 // HELPER: bentuk response, cuma 1 field perusahaanId
 // ─────────────────────────────────────────────
 
-const formatPengajuanResponse = (pengajuan) => {
-  const result = { ...pengajuan };
-  result.perusahaanId =
-    result.perusahaanId ?? result.namaPerusahaanManual ?? null;
-  delete result.namaPerusahaanManual;
-  delete result.perusahaan;
-  return result;
-};
-
-// ─────────────────────────────────────────────
-// CREATE
-// ─────────────────────────────────────────────
-
-const createPengajuanJudulTraining = async (req, res) => {
-  try {
-    const {
-      judulTraining,
-      jumlahHari,
-      perusahaanId,
-      namaKontak,
-      kontak,
-      jumlahPeserta,
-    } = req.body;
-
-    const updateOleh = req.user?.userId;
-
-    if (!updateOleh) {
-      return res.status(401).json({ message: "Unauthorized." });
-    }
-
-    const user = await prisma.user.findUnique({
-      where: { id: updateOleh },
-      select: { pegawaiId: true },
-    });
-
-    if (!user) {
-      return res
-        .status(401)
-        .json({ success: false, message: "User tidak ditemukan." });
-    }
-
-    const resolved = await resolvePerusahaan(perusahaanId);
-
-    const pengajuan = await prisma.pengajuanJudulTraining.create({
-      data: {
-        judulTraining,
-        jumlahHari: Number(jumlahHari),
-        namaKontak,
-        kontak,
-        jumlahPeserta: jumlahPeserta ? Number(jumlahPeserta) : null,
-        ...resolved,
-        inputOlehId: user.pegawaiId,
-      },
-      include: {
-        perusahaan: { select: { noInduk: true, company: true } },
-        inputOleh: { select: { id: true, nama: true } },
-      },
-    });
-
-    return res
-      .status(201)
-      .json({ success: true, data: formatPengajuanResponse(pengajuan) });
-  } catch (error) {
-    if (error.code === "P2003") {
-      return res
-        .status(400)
-        .json({ success: false, message: "Perusahaan tidak ditemukan." });
-    }
-    return res.status(500).json({ success: false, message: error.message });
-  }
-};
-
-// ─────────────────────────────────────────────
-// UPDATE
-// ─────────────────────────────────────────────
-
-const updatePengajuan = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const {
-      judulTraining,
-      jumlahHari,
-      perusahaanId,
-      namaKontak,
-      kontak,
-      jumlahPeserta,
-      responMA,
-    } = req.body;
-
-    const resolved =
-      perusahaanId !== undefined ? await resolvePerusahaan(perusahaanId) : {};
-
-    const pengajuan = await prisma.pengajuanJudulTraining.update({
-      where: { id },
-      data: {
-        judulTraining,
-        jumlahHari: jumlahHari ? Number(jumlahHari) : undefined,
-        namaKontak,
-        kontak,
-        jumlahPeserta: jumlahPeserta ? Number(jumlahPeserta) : undefined,
-        responMA: responMA ?? "PENDING",
-        ...resolved,
-      },
-      include: {
-        perusahaan: { select: { noInduk: true, company: true } },
-        inputOleh: { select: { id: true, nama: true } },
-      },
-    });
-
-    return res
-      .status(200)
-      .json({ success: true, data: formatPengajuanResponse(pengajuan) });
-  } catch (error) {
-    if (error.code === "P2025") {
-      return res
-        .status(404)
-        .json({ success: false, message: "Pengajuan tidak ditemukan." });
-    }
-    return res.status(500).json({ success: false, message: error.message });
-  }
-};
-
-// ─────────────────────────────────────────────
-// GET ONE
-// ─────────────────────────────────────────────
-
-const getPengajuanById = async (req, res) => {
-  try {
-    const { id } = req.params;
-
-    const pengajuan = await prisma.pengajuanJudulTraining.findUnique({
-      where: { id },
-      include: {
-        perusahaan: true,
-        inputOleh: { select: { id: true, nama: true, jabatan: true } },
-      },
-    });
-
-    if (!pengajuan) {
-      return res
-        .status(404)
-        .json({ success: false, message: "Pengajuan tidak ditemukan." });
-    }
-
-    return res
-      .status(200)
-      .json({ success: true, data: formatPengajuanResponse(pengajuan) });
-  } catch (error) {
-    return res.status(500).json({ success: false, message: error.message });
-  }
-};
-
-// ─────────────────────────────────────────────
-// GET LIST + PAGINATION + SEARCH
-// ─────────────────────────────────────────────
-
-const getPengajuan = async (req, res) => {
-  try {
-    const { page = 1, limit = 10, search = "" } = req.query;
-
-    const pageNum = Math.max(1, Number(page));
-    const limitNum = Math.max(1, Number(limit));
-    const skip = (pageNum - 1) * limitNum;
-
-    const whereClause = search
-      ? {
-          OR: [
-            { judulTraining: { contains: search, mode: "insensitive" } },
-            {
-              perusahaan: {
-                // sesuaikan field nama perusahaan di TabPerusahaan
-                company: { contains: search, mode: "insensitive" },
-              },
-            },
-            { namaPerusahaanManual: { contains: search, mode: "insensitive" } },
-            {
-              inputOleh: {
-                nama: { contains: search, mode: "insensitive" },
-              },
-            },
-          ],
-        }
-      : {};
-
-    const [total, data] = await prisma.$transaction([
-      prisma.pengajuanJudulTraining.count({ where: whereClause }),
-      prisma.pengajuanJudulTraining.findMany({
-        where: whereClause,
-        skip,
-        take: limitNum,
-        orderBy: { tanggalPengajuan: "desc" },
-        select: {
-          id: true,
-          judulTraining: true,
-          jumlahHari: true,
-          jumlahPeserta: true,
-          namaKontak: true,
-          kontak: true,
-          responMA: true,
-          tanggalPengajuan: true,
-          namaPerusahaanManual: true,
-          perusahaan: {
-            select: { company: true },
-          },
-          inputOleh: {
-            select: { id: true, nama: true },
-          },
-        },
-      }),
-    ]);
-
-    // Cuma tampilkan nama perusahaan (dari relasi atau teks manual),
-    // tanpa expose object relasi/namaPerusahaanManual mentah.
-    const formatted = data.map(
-      ({ perusahaan, namaPerusahaanManual, ...rest }) => ({
-        ...rest,
-        perusahaan: perusahaan?.company ?? namaPerusahaanManual ?? null,
-      }),
-    );
-
-    return res.status(200).json({
-      success: true,
-      data: formatted,
-      pagination: {
-        total,
-        page: pageNum,
-        limit: limitNum,
-        totalPages: Math.ceil(total / limitNum),
-      },
-    });
-  } catch (error) {
-    return res.status(500).json({ success: false, message: error.message });
-  }
-};
+// Pengajuan dan approval memakai pembatas kepemilikan di controller khusus.
+const {
+  createPengajuanJudulTraining, updatePengajuan, getPengajuanById, getPengajuan,
+} = require("./pengajuan-judul.controller");
 
 const getListPerusahaan = async (req, res) => {
   try {
@@ -1339,11 +1109,24 @@ const pecahKodeTraining = (teks) =>
  *
  * Query: page, limit, search, kodeTraining, liniBisnisId.
  */
-const getCustomerTraining = async (req, res) => {
+const customerTrainingResponse = async (req, res, urutNoInduk = false) => {
   try {
-    const page = Math.max(1, Number(req.query.page) || 1);
-    const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 10));
-    const { search, kodeTraining, liniBisnisId } = req.query;
+    const page = Number(req.query.page ?? 1);
+    const limit = Number(req.query.limit ?? 10);
+    const { search = "", kodeTraining = "", liniBisnisId } = req.query;
+    if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(limit) || limit < 1 || limit > 100 ||
+        !Number.isSafeInteger((page - 1) * limit) || typeof search !== "string" || typeof kodeTraining !== "string" ||
+        kodeTraining.length > 100 || (liniBisnisId !== undefined && (!Number.isSafeInteger(Number(liniBisnisId)) || Number(liniBisnisId) < 1)) ||
+        (urutNoInduk && !kodeTraining.trim())) {
+      return res.status(400).json({ message: "Pilih kode pelatihan dan parameter daftar yang valid." });
+    }
+    // Data lama mencampur titik koma, koma, spasi, serta token terakhir
+    // tanpa delimiter. Cocokkan token UTUH: CSR-02 tidak sama dengan CSR-021.
+    const cocokKode = kodeTraining.trim() ? await prisma.$queryRaw`
+      SELECT "0NO_INDUK" AS "noInduk" FROM "benefita"."TabPerusahaan"
+      WHERE ${kodeTraining.trim().toUpperCase()} = ANY(
+        regexp_split_to_array(UPPER(COALESCE("ButuhTraining", '')), '[;,[:space:]]+')
+      )` : null;
 
     const where = {
       AND: [
@@ -1358,17 +1141,7 @@ const getCustomerTraining = async (req, res) => {
               ],
             }
           : {},
-        // Disaring di kolom butuhTraining, yang memang per perusahaan.
-        // Titik koma ikut dicocokkan supaya "CSR-02" tidak ikut menjaring
-        // "CSR-021"; tiap entri pada kolom itu selalu diakhiri titik koma.
-        kodeTraining
-          ? {
-              butuhTraining: {
-                contains: `${kodeTraining};`,
-                mode: "insensitive",
-              },
-            }
-          : {},
+        cocokKode ? { noInduk: { in: cocokKode.map((row) => row.noInduk) } } : {},
         liniBisnisId ? { liniBisnisId: Number(liniBisnisId) } : {},
       ],
     };
@@ -1378,11 +1151,12 @@ const getCustomerTraining = async (req, res) => {
         where,
         skip: (page - 1) * limit,
         take: limit,
-        orderBy: { company: "asc" },
+        orderBy: urutNoInduk ? { noInduk: "asc" } : [{ company: "asc" }, { noInduk: "asc" }],
         select: {
           noInduk: true,
           company: true,
           pesertaTot: true,
+          jenisInstansi: true,
           pesertaInh: true,
           acc: true,
           accCsr: true,
@@ -1403,6 +1177,7 @@ const getCustomerTraining = async (req, res) => {
     const data = rows.map((r) => ({
       noInduk: r.noInduk,
       perusahaan: r.company,
+      jenisInstansi: r.jenisInstansi,
       totalPeserta: r.pesertaTot ?? 0,
       pesertaInhouse: r.pesertaInh ?? 0,
       akun: {
@@ -1420,6 +1195,7 @@ const getCustomerTraining = async (req, res) => {
       lineOfBusiness: r.lineOfBusiness,
       liniBisnis: r.liniBisnis,
       kebutuhanTraining: pecahKodeTraining(r.butuhTraining),
+      kebutuhanTrainingMentah: r.butuhTraining,
     }));
 
     return res.json({
@@ -1428,6 +1204,8 @@ const getCustomerTraining = async (req, res) => {
         total,
         page,
         limit,
+        currentPage: page,
+        pageSize: limit,
         totalPages: Math.ceil(total / limit),
       },
     });
@@ -1438,6 +1216,9 @@ const getCustomerTraining = async (req, res) => {
       .json({ message: "Gagal mengambil data customer training." });
   }
 };
+
+const getCustomerTraining = (req, res) => customerTrainingResponse(req, res);
+const getPerusahaanKebutuhanTraining = (req, res) => customerTrainingResponse(req, res, true);
 
 const getJadwalTrainingOpsi = async (req, res) => {
   try {
@@ -1930,6 +1711,7 @@ module.exports = {
   getJadwalTraining,
   getJadwalTrainingOpsi,
   getCustomerTraining,
+  getPerusahaanKebutuhanTraining,
   getJadwalTrainingById,
   deleteJadwalTraining,
   getNextNoJadwal,

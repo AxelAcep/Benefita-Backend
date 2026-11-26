@@ -18,7 +18,7 @@ const prisma = new PrismaClient();
 const clean = (value) => String(value ?? "").trim();
 const METADATA_FIELDS = [
   "noJadwal", "noJadwalLama", "noIndukPerusahaan", "noIndukPerusahaanLama",
-  "pesertaTrainingId", "jabatan", "statusKaryawan", "kodePelatihan", "periodePelatihan",
+  "pesertaTrainingId", "jabatan", "statusKaryawan", "kodePelatihan", "periodePelatihan", "tanggalPelatihan",
 ];
 
 async function main() {
@@ -79,6 +79,7 @@ async function main() {
       statusKaryawan: clean(row.StatusKaryawan) || null,
       kodePelatihan: clean(row.PefKode) || null,
       periodePelatihan: clean(row.PefTanggal) || null,
+      tanggalPelatihan: clean(row.PefTglPelatihan) || null,
     };
     const current = existingBySource.get(sumberId);
     if (current) {
@@ -108,7 +109,8 @@ async function main() {
           ${row.id}::integer, ${row.noJadwal}::text, ${row.noJadwalLama}::text,
           ${row.noIndukPerusahaan}::text, ${row.noIndukPerusahaanLama}::text,
           ${row.pesertaTrainingId}::integer, ${row.jabatan}::text,
-          ${row.statusKaryawan}::text, ${row.kodePelatihan}::text, ${row.periodePelatihan}::text
+          ${row.statusKaryawan}::text, ${row.kodePelatihan}::text, ${row.periodePelatihan}::text,
+          ${row.tanggalPelatihan}::text
         )`));
         updated += await tx.$executeRaw`
           UPDATE "benefita"."sertifikat_pelatihan" AS target SET
@@ -120,8 +122,9 @@ async function main() {
             "jabatan" = COALESCE(target."jabatan", sumber.jabatan),
             "statusKaryawan" = COALESCE(target."statusKaryawan", sumber.status),
             "kodePelatihan" = COALESCE(target."kodePelatihan", sumber.kode),
-            "periodePelatihan" = COALESCE(target."periodePelatihan", sumber.periode)
-          FROM (VALUES ${values}) AS sumber(id, jadwal, jadwal_lama, perusahaan, perusahaan_lama, peserta, jabatan, status, kode, periode)
+            "periodePelatihan" = COALESCE(target."periodePelatihan", sumber.periode),
+            "tanggalPelatihan" = COALESCE(target."tanggalPelatihan", sumber.tanggal)
+          FROM (VALUES ${values}) AS sumber(id, jadwal, jadwal_lama, perusahaan, perusahaan_lama, peserta, jabatan, status, kode, periode, tanggal)
           WHERE target.id = sumber.id`;
       }
     }, { timeout: 60000 });

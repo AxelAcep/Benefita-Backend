@@ -42,10 +42,23 @@ const {
   getPerusahaanByAlamatList,
   getPelatihanTahunOptions,
   getPerusahaanCustomerList,
+  getPerusahaanBnspList,
+  getPerusahaanKantorPusatList,
+  getPerusahaanEnvMaList,
+  getPerusahaanJabatanTeknisList,
+  getPerusahaanKebutuhanTraining,
+  getPerusahaanKodeTraining,
 } = require("../controllers");
 const { authMiddleware } = require("../middlewares/auth.middleware");
 const { authorize } = require("../middlewares/permission.middleware");
 const { upload } = require("../middlewares/upload.middleware");
+
+router.get("/perusahaan-bnsp", authMiddleware, authorize("perusahaan", "read"), getPerusahaanBnspList);
+router.get("/perusahaan-kantor-pusat", authMiddleware, authorize("perusahaan", "read"), getPerusahaanKantorPusatList);
+router.get("/perusahaan-env-ma", authMiddleware, authorize("perusahaan", "read"), getPerusahaanEnvMaList);
+router.get("/perusahaan-jabatan-teknis", authMiddleware, authorize("perusahaan", "read"), getPerusahaanJabatanTeknisList);
+router.get("/perusahaan-kebutuhan-training/kode", authMiddleware, authorize("perusahaan", "read"), getPerusahaanKodeTraining);
+router.get("/perusahaan-kebutuhan-training", authMiddleware, authorize("perusahaan", "read"), getPerusahaanKebutuhanTraining);
 
 // Route tanpa parameter
 router.get("/perusahaan", authMiddleware, authorize("database", "read"), getTabPerusahaanList);

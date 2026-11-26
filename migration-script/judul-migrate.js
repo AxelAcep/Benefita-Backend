@@ -1,5 +1,6 @@
 const mysql = require("./lib/mysql-dump");
 const { PrismaClient } = require("@prisma/client");
+const { getJudulMetadata, key } = require("./lib/judul-metadata");
 
 const prisma = new PrismaClient();
 
@@ -22,6 +23,7 @@ async function main() {
 
   console.log("Fetching data from MySQL...");
   const [rows] = await conn.execute("SELECT * FROM tabjudul");
+  const metadata = getJudulMetadata(mysql.readTable);
   console.log(`Found ${rows.length} rows. Migrating...`);
 
   const migratedKodes = [];
@@ -41,13 +43,17 @@ async function main() {
         biayaOffline: safeInt(row.JudBiayaOffline),
         biayaOnline: safeInt(row.JudBiayaOnline),
         biayaSertifikasi: row.JudBiaya_Uji == null ? null : safeInt(row.JudBiaya_Uji),
-        batch: 0,
-        brosur: row.File_Pel || null,
+        batch: metadata.get(key(kode))?.batch ?? 0,
+        brosur: metadata.get(key(kode))?.brosur ?? null,
       };
 
+      const existing = await prisma.judulTraining.findUnique({ where: { kode }, select: { batch:true,brosur:true } });
       await prisma.judulTraining.upsert({
         where: { kode },
-        update: data,
+        update: { ...data,
+          batch: existing?.batch || data.batch,
+          brosur: existing?.brosur && existing.brosur !== String(row.File_Pel || "").trim() ? existing.brosur : data.brosur,
+        },
         create: { kode, ...data },
       });
 

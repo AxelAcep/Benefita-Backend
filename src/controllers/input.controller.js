@@ -374,6 +374,15 @@ const updatePesertaTraining = async (req, res) => {
         .json({ message: "Peserta Training tidak ditemukan." });
     }
 
+    if (noInvoice !== undefined || noKwitansi !== undefined) {
+      const documents = await prisma.dokumenPembayaran.findMany({ where: { pesertaTrainingId: parsedId }, select: { jenis:true,nomor:true } });
+      for (const doc of documents) {
+        const value = doc.jenis === "invoice" ? noInvoice : noKwitansi;
+        if (value !== undefined && String(value || "") !== doc.nomor) {
+          return res.status(409).json({ message: "Nomor dokumen tersimpan tidak dapat diganti melalui form peserta." });
+        }
+      }
+    }
     const fileBuktiPembayaran =
       req.files?.fileBuktiPembayaran?.[0]?.path ?? existing.fileBuktiPembayaran;
     const filePendaftaran =

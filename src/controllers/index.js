@@ -18,6 +18,12 @@ const permissionControllers = require("./permission.controller");
 const roleControllers = require("./role.controller");
 const sertifikatControllers = require("./sertifikat.controller");
 const perusahaanPesertaControllers = require("./perusahaan-peserta.controller");
+const perusahaanBnspControllers = require("./perusahaan-bnsp.controller");
+const perusahaanKantorPusatControllers = require("./perusahaan-kantor-pusat.controller");
+const perusahaanDaftarControllers = require("./perusahaan-daftar.controller");
+const bdoLaporanControllers = require("./bdo-laporan.controller");
+const pesertaLaporanControllers = require("./peserta-laporan.controller");
+const dokumenPembayaranControllers = require("./dokumen-pembayaran.controller");
 
 module.exports = {
   ...userControllers,
@@ -40,4 +46,10 @@ module.exports = {
   ...roleControllers,
   ...sertifikatControllers,
   ...perusahaanPesertaControllers,
+  ...perusahaanBnspControllers,
+  ...perusahaanKantorPusatControllers,
+  ...perusahaanDaftarControllers,
+  ...bdoLaporanControllers,
+  ...pesertaLaporanControllers,
+  ...dokumenPembayaranControllers,
 };

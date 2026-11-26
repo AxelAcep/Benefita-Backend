@@ -315,6 +315,7 @@ model TabPerusahaan {
   contactPersons  ContactPersonPerusahaan[]
   dailyActivities DailyActivity[]
   sertifikasiBnsp SertifikasiBnsp[]
+  rekapPesertaUji RekapPesertaUji[]
 
   hakAksesKaryawan       HakAksesKaryawan[]
   logs                   LogPerubahanPerusahaan[]
@@ -406,6 +407,8 @@ model HakAksesKaryawan {
   // Relasi
   perusahaan TabPerusahaan @relation(fields: [perusahaanId], references: [noInduk])
   pegawai    Pegawai?      @relation(fields: [pegawaiId], references: [id]) // Relasi optional
+
+  @@index([perusahaanId, jenisAkses, tanggalDibuat])
 }
 
 model LogPerubahanPerusahaan {
@@ -482,6 +485,23 @@ model PermohonanHakAkses {
   @@map("permohonan_hak_akses")
 }
 
+// Arsip rekap uji MySQL; berbeda dari pendaftaran/hasil uji pada PesertaUji.
+model RekapPesertaUji {
+  sumberKey String @id
+  sumberId Int
+  perusahaanId String? @db.VarChar(50)
+  noIndukLama String?
+  pesertaPelatihanLama String?
+  kodePelatihan String
+  statusSertifikat String?
+  sumber Json
+
+  perusahaan TabPerusahaan? @relation(fields: [perusahaanId], references: [noInduk], onDelete: SetNull)
+
+  @@index([perusahaanId, kodePelatihan])
+  @@map("rekap_peserta_uji")
+}
+
 model SertifikasiBnsp {
   id           Int    @id @default(autoincrement())
   perusahaanId String @db.VarChar(50)
@@ -552,12 +572,18 @@ model Trainer {
 
 model PengajuanJudulTraining {
   id               String   @id @default(cuid())
+  sumberId         Int?      @unique
+  sumber           Json?
   judulTraining    String
   jumlahHari       Int
   namaKontak       String?
   kontak           String?
   jumlahPeserta    Int?
+  jumlahPesertaTeks String?
   responMA         String?  @default("PENDING")
+  catatanMA        String?  @db.Text
+  reviewerUserId   String?
+  tanggalKeputusan DateTime?
   tanggalPengajuan DateTime @default(now())
 
   // Relasi ke TabPerusahaan (opsional, kalau perusahaan sudah terdaftar di sistem)
@@ -575,6 +601,7 @@ model PengajuanJudulTraining {
   updatedAt DateTime @updatedAt
 
   @@map("pengajuan_judul_training")
+  @@index([inputOlehId, tanggalPengajuan])
 }
 
 model JudulTraining {
@@ -783,9 +810,38 @@ model PesertaTraining {
   evaluasiTrainer EvaluasiTrainer[]
   konfirmasi Konfirmasi[]
   pesertaUji PesertaUji[]
+  dokumenPembayaran DokumenPembayaran[]
   sertifikatPelatihan SertifikatPelatihan[]
 
+  @@index([noIndukPerusahaan, noJadwal])
   @@map("peserta_training")
+}
+
+model DokumenPembayaran {
+  id Int @id @default(autoincrement())
+  pesertaTrainingId Int
+  pesertaTraining PesertaTraining @relation(fields: [pesertaTrainingId], references: [id])
+  jenis String
+  nomor String
+  // Nomor baru unik; nomor warisan dapat dipakai beberapa peserta satu tagihan.
+  nomorUnik String? @unique
+  tanggal DateTime @db.Date
+  data Json
+  versi Int @default(1)
+  dibuatOlehId String
+  diubahOlehId String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([pesertaTrainingId, jenis])
+  @@map("dokumen_pembayaran")
+}
+
+model CounterDokumenPembayaran {
+  jenis String
+  tahun Int
+  nomor Int
+  @@id([jenis,tahun])
+  @@map("counter_dokumen_pembayaran")
 }
 
 model SertifikatPelatihan {
@@ -801,6 +857,7 @@ model SertifikatPelatihan {
   statusKaryawan String?
   kodePelatihan String?
   periodePelatihan String?
+  tanggalPelatihan String?
   instansi String?
   noSertifikat String?
   noReg String?
@@ -1099,7 +1156,13 @@ model Berita {
 
 model PermintaanNomorSurat {
   id           Int       @id @default(autoincrement())
-  noSurat      String    @unique @db.VarChar(100)
+  noSurat      String    @db.VarChar(100)
+  // Kunci nomor yang dialokasikan. Arsip lama memiliki beberapa nomor berulang.
+  nomorUnik    String?   @unique @db.VarChar(100)
+  sumberKey    String?   @unique
+  sumber       Json?
+  pengirimNama String?
+  deletedAt    DateTime?
   keterangan   String?   @db.Text
   tanggalKirim DateTime  @default(now()) @map("tanggal_kirim")
   tipe         TipeSurat @default(umum)
@@ -1107,16 +1170,17 @@ model PermintaanNomorSurat {
   // Foreign Keys
   tujuanNoInduk String? @map("tujuan_no_induk") @db.VarChar(50)
   tujuanNama    String? @map("tujuan_nama") @db.VarChar(255)
-  pengirimId    String  @map("pengirim_id")
+  pengirimId    String? @map("pengirim_id")
 
   // Relations
   tujuan   TabPerusahaan? @relation(fields: [tujuanNoInduk], references: [noInduk])
-  pengirim Pegawai        @relation(fields: [pengirimId], references: [id])
+  pengirim Pegawai?       @relation(fields: [pengirimId], references: [id])
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  @@unique([tujuanNoInduk, pengirimId, tanggalKirim])
+  @@index([noSurat])
+  @@index([tipe, tanggalKirim])
   @@map("permintaan_nomor_surat")
 }
 
@@ -1196,6 +1260,9 @@ model Proper {
   noIndukPerusahaan String?
 
   peringkat Peringkat
+
+  @@index([noIndukPerusahaan, tahun])
+  @@index([peringkat, noIndukPerusahaan])
 }
 
 enum Peringkat {

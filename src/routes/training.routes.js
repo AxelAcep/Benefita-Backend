@@ -1,5 +1,6 @@
 const express = require("express");
 const router = express.Router();
+const { approvePengajuan } = require("../controllers/pengajuan-judul.controller");
 const {
   createHotel,
   getAllHotels,
@@ -75,6 +76,7 @@ router.get("/trainer/:id", authMiddleware, authorize("training", "read"), getTra
 
 router.post("/pengajuan-judul", authMiddleware, authorize("training", "create"), createPengajuanJudulTraining);
 router.put("/pengajuan-judul/:id", authMiddleware, authorize("training", "update"), updatePengajuan);
+router.put("/pengajuan-judul/:id/approval", authMiddleware, authorize("training", "update"), approvePengajuan);
 router.get("/pengajuan-judul", authMiddleware, authorize("training", "read"), getPengajuan);
 router.get("/pengajuan-judul/:id", authMiddleware, authorize("training", "read"), getPengajuanById);
 
