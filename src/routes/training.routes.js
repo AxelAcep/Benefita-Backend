@@ -39,6 +39,7 @@ const {
   updateJadwalTrainingHari,
 } = require("../controllers");
 const { authMiddleware } = require("../middlewares/auth.middleware");
+const { authorize } = require("../middlewares/permission.middleware");
 const { upload } = require("../middlewares/upload.middleware");
 
 router.get("/judul-training/list", getJudulTrainingOptions);
@@ -52,6 +53,13 @@ router.get("/hotel", authMiddleware, getAllHotels);
 // sebagai nilai :id dan permintaannya nyasar ke getHotelById.
 router.get("/hotel/kota", authMiddleware, getHotelKotaList);
 router.get("/hotel/:id", authMiddleware, getHotelById);
+// :id adalah kodeHotel, sama seperti route hotel lainnya.
+router.delete(
+  "/hotel/:id",
+  authMiddleware,
+  authorize("training", "delete"),
+  deleteHotel,
+);
 
 router.post("/trainer", authMiddleware, createTrainer);
 router.put("/trainer/:id", authMiddleware, updateTrainer);

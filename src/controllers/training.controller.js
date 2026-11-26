@@ -209,23 +209,36 @@ const updateHotel = async (req, res) => {
 
 /**
  * DELETE HOTEL
+ *
+ * :id di sini adalah kodeHotel, sama seperti updateHotel dan getHotelById.
+ * Sebelumnya fungsi ini mencari dengan `where: { id }` (cuid), tidak sama
+ * dengan route hotel lainnya — tapi tidak pernah ketahuan karena route
+ * delete-nya memang belum pernah didaftarkan.
  */
 const deleteHotel = async (req, res) => {
   try {
     const { id } = req.params;
 
-    await prisma.hotel.delete({
-      where: { id },
-    });
+    if (!id) {
+      return res.status(400).json({ message: "Kode hotel tidak valid." });
+    }
 
-    return res.json({
-      message: "Hotel berhasil dihapus",
-    });
+    const hotel = await prisma.hotel.findUnique({ where: { kodeHotel: id } });
+    if (!hotel) {
+      return res.status(404).json({ message: "Hotel tidak ditemukan." });
+    }
+
+    await prisma.hotel.delete({ where: { kodeHotel: id } });
+
+    return res.json({ message: "Hotel berhasil dihapus." });
   } catch (err) {
-    return res.status(500).json({
-      message: "Internal server error",
-      error: err.message,
-    });
+    if (err.code === "P2003") {
+      return res.status(409).json({
+        message: "Hotel tidak bisa dihapus karena masih dipakai data lain.",
+      });
+    }
+    console.error("Gagal menghapus hotel:", err);
+    return res.status(500).json({ message: "Gagal menghapus data hotel." });
   }
 };
 
