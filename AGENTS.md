@@ -220,6 +220,13 @@ ketahuan, misalnya paginasi Hotel yang dipaku ke satu halaman.
 
 ---
 
+## Keadaan terkini dan hal yang masih terbuka
+
+Lihat [CATATAN-DEBUG.md](./CATATAN-DEBUG.md): database mana yang dipakai
+dan bagaimana dibangun, akun untuk masuk, serta daftar hal yang belum
+selesai berikut bukti yang sudah dikumpulkan. **Baca itu sebelum mulai
+men-debug.**
+
 ## Yang menyusul
 
 Frontend akan membuat halaman pengaturan hak akses. Backendnya sudah siap:
