@@ -1285,6 +1285,39 @@ const updateJadwalTraining = async (req, res) => {
 // GET PAGINATION
 // ─────────────────────────────────────────────
 
+/**
+ * Nilai status, metode, dan jenis training yang benar-benar dipakai di
+ * tabel jadwal_training, untuk mengisi dropdown filter dan formulir.
+ *
+ * Sebelumnya frontend memaku daftarnya sendiri dan salah: status
+ * ditawarkan sebagai "TENTATIVE" dan "SELESAI", padahal yang tersimpan
+ * "TENTATIF", "TERKONFIRMASI", dan "BATAL". Nilai bawaan saat menyimpan
+ * bahkan "R - Rencana", yang tidak pernah ada di database.
+ */
+const getJadwalTrainingOpsi = async (req, res) => {
+  try {
+    const ambil = async (field) => {
+      const rows = await prisma.jadwalTraining.findMany({
+        distinct: [field],
+        select: { [field]: true },
+        orderBy: { [field]: "asc" },
+      });
+      return rows.map((r) => r[field]).filter(Boolean);
+    };
+
+    const [status, metode, jenisTraining] = await Promise.all([
+      ambil("status"),
+      ambil("metode"),
+      ambil("jenisTraining"),
+    ]);
+
+    return res.json({ data: { status, metode, jenisTraining } });
+  } catch (err) {
+    console.error("Gagal mengambil opsi jadwal training:", err);
+    return res.status(500).json({ message: "Gagal mengambil opsi jadwal." });
+  }
+};
+
 const getJadwalTraining = async (req, res) => {
   try {
     const {
@@ -1741,6 +1774,7 @@ module.exports = {
   createJadwalTraining,
   updateJadwalTraining,
   getJadwalTraining,
+  getJadwalTrainingOpsi,
   getJadwalTrainingById,
   deleteJadwalTraining,
   getNextNoJadwal,

@@ -28,6 +28,7 @@ const {
   createJadwalTraining,
   updateJadwalTraining,
   getJadwalTraining,
+  getJadwalTrainingOpsi,
   getJadwalTrainingById,
   deleteJadwalTraining,
 
@@ -107,6 +108,9 @@ router.get(
   authMiddleware,
   getNextNoJadwal,
 );
+// Harus di atas "/jadwal-training/:id" supaya "opsi" tidak tertangkap
+// sebagai nilai :id.
+router.get("/jadwal-training/opsi", authMiddleware, getJadwalTrainingOpsi);
 router.get("/jadwal-training/:id", authMiddleware, getJadwalTrainingById);
 router.post(
   "/jadwal-training",
