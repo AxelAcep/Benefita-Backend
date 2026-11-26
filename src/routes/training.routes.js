@@ -29,6 +29,7 @@ const {
   updateJadwalTraining,
   getJadwalTraining,
   getJadwalTrainingOpsi,
+  getCustomerTraining,
   getJadwalTrainingById,
   deleteJadwalTraining,
 
@@ -100,6 +101,9 @@ router.get(
   getJudulTrainingTipeList,
 );
 router.get("/judul-training/:id", authMiddleware, getJudulTrainingById);
+
+// Rekap kebutuhan training per perusahaan.
+router.get("/customer", authMiddleware, getCustomerTraining);
 
 router.get("/jadwal-training", authMiddleware, getJadwalTraining);
 // ⚠️ harus di atas /jadwal-training/:id biar gak ketangkep sebagai :id

@@ -1294,6 +1294,147 @@ const updateJadwalTraining = async (req, res) => {
  * "TENTATIF", "TERKONFIRMASI", dan "BATAL". Nilai bawaan saat menyimpan
  * bahkan "R - Rencana", yang tidak pernah ada di database.
  */
+/**
+ * Pecah satu entri riwayat akun jadi kode dan tanggalnya.
+ *
+ * Kolom acc, accCsr, accTsm, dan accEpm menyimpan riwayat dipisah titik
+ * koma, entri terbaru di depan, contoh:
+ *   "RW260204;MA180124;SL-91011"
+ * Tiap entri berbentuk <dua huruf><yymmdd>. Yang ditampilkan di layar
+ * adalah entri terbaru saja.
+ *
+ * Kode dikembalikan apa adanya; arti bisnisnya tidak ditafsirkan di sini.
+ */
+const entriAkunTerbaru = (riwayat) => {
+  if (!riwayat || typeof riwayat !== "string") return null;
+
+  const entri = riwayat.split(";")[0].trim();
+  if (!entri) return null;
+
+  const cocok = entri.match(/^([A-Za-z]{2})[-\s]*(\d{6})?/);
+  if (!cocok) return { kode: entri, tanggal: null, mentah: entri };
+
+  return { kode: cocok[1].toUpperCase(), tanggal: cocok[2] ?? null, mentah: entri };
+};
+
+/** "CSR-02;EM-05;ENG-01;" -> ["CSR-02","EM-05","ENG-01"] */
+const pecahKodeTraining = (teks) =>
+  !teks || typeof teks !== "string"
+    ? []
+    : teks
+        .split(";")
+        .map((k) => k.trim())
+        .filter(Boolean);
+
+/**
+ * GET /api/training/customer
+ *
+ * Rekap kebutuhan training per perusahaan: jumlah peserta, pemegang akun
+ * terbaru per bidang (ENV, CSR, TSM, EPM), lini bisnis, dan daftar kode
+ * training yang dibutuhkan.
+ *
+ * Query: page, limit, search, kodeTraining, liniBisnisId.
+ */
+const getCustomerTraining = async (req, res) => {
+  try {
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 10));
+    const { search, kodeTraining, liniBisnisId } = req.query;
+
+    const where = {
+      AND: [
+        // Baris tanpa nama perusahaan tidak berguna di layar ini.
+        { NOT: { company: null } },
+        search
+          ? {
+              OR: [
+                { company: { contains: search, mode: "insensitive" } },
+                { noInduk: { contains: search, mode: "insensitive" } },
+                { lineOfBusiness: { contains: search, mode: "insensitive" } },
+              ],
+            }
+          : {},
+        // Disaring di kolom butuhTraining, yang memang per perusahaan.
+        // Titik koma ikut dicocokkan supaya "CSR-02" tidak ikut menjaring
+        // "CSR-021"; tiap entri pada kolom itu selalu diakhiri titik koma.
+        kodeTraining
+          ? {
+              butuhTraining: {
+                contains: `${kodeTraining};`,
+                mode: "insensitive",
+              },
+            }
+          : {},
+        liniBisnisId ? { liniBisnisId: Number(liniBisnisId) } : {},
+      ],
+    };
+
+    const [rows, total] = await Promise.all([
+      prisma.tabPerusahaan.findMany({
+        where,
+        skip: (page - 1) * limit,
+        take: limit,
+        orderBy: { company: "asc" },
+        select: {
+          noInduk: true,
+          company: true,
+          pesertaTot: true,
+          pesertaInh: true,
+          acc: true,
+          accCsr: true,
+          accTsm: true,
+          accEpm: true,
+          tglRecordEnv: true,
+          tglRecordCsr: true,
+          tglRecordTsm: true,
+          tglRecordEpm: true,
+          lineOfBusiness: true,
+          butuhTraining: true,
+          liniBisnis: { select: { id: true, nama: true } },
+        },
+      }),
+      prisma.tabPerusahaan.count({ where }),
+    ]);
+
+    const data = rows.map((r) => ({
+      noInduk: r.noInduk,
+      perusahaan: r.company,
+      totalPeserta: r.pesertaTot ?? 0,
+      pesertaInhouse: r.pesertaInh ?? 0,
+      akun: {
+        env: entriAkunTerbaru(r.acc),
+        csr: entriAkunTerbaru(r.accCsr),
+        tsm: entriAkunTerbaru(r.accTsm),
+        epm: entriAkunTerbaru(r.accEpm),
+      },
+      kontakTerakhir: {
+        env: r.tglRecordEnv,
+        csr: r.tglRecordCsr,
+        tsm: r.tglRecordTsm,
+        epm: r.tglRecordEpm,
+      },
+      lineOfBusiness: r.lineOfBusiness,
+      liniBisnis: r.liniBisnis,
+      kebutuhanTraining: pecahKodeTraining(r.butuhTraining),
+    }));
+
+    return res.json({
+      data,
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    });
+  } catch (err) {
+    console.error("Gagal mengambil data customer training:", err);
+    return res
+      .status(500)
+      .json({ message: "Gagal mengambil data customer training." });
+  }
+};
+
 const getJadwalTrainingOpsi = async (req, res) => {
   try {
     const ambil = async (field) => {
@@ -1775,6 +1916,7 @@ module.exports = {
   updateJadwalTraining,
   getJadwalTraining,
   getJadwalTrainingOpsi,
+  getCustomerTraining,
   getJadwalTrainingById,
   deleteJadwalTraining,
   getNextNoJadwal,
