@@ -43,8 +43,12 @@ const { authMiddleware } = require("../middlewares/auth.middleware");
 const { authorize } = require("../middlewares/permission.middleware");
 const { upload } = require("../middlewares/upload.middleware");
 
-router.get("/judul-training/list", getJudulTrainingOptions);
-router.get("/trainer/list", getTrainerOptions); // ⚠️ harus di atas /:id
+// Keduanya harus di atas "/:id" supaya "list" tidak tertangkap sebagai id.
+// Dipakai JudulTrainingSelect dan TrainerSelect, yang hanya muncul di
+// halaman ber-login — bukan di halaman publik. Halaman publik /evaluasi
+// memakai /api/public/evaluasi/judul-training yang terpisah.
+router.get("/judul-training/list", authMiddleware, getJudulTrainingOptions);
+router.get("/trainer/list", authMiddleware, getTrainerOptions);
 
 // Existing routes — tidak berubah
 router.post("/hotel", authMiddleware, createHotel);
