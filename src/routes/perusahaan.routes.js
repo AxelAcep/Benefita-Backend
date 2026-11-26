@@ -5,6 +5,7 @@ const {
   createTabPerusahaan,
   updatePerusahaan,
   getOnePerusahaan,
+  getPesertaLengkapPerusahaan,
   getContactPersonList,
   createContactPerson,
   updateContactPerson,
@@ -97,6 +98,8 @@ router.put("/perusahaan/hak-akses", authMiddleware, authorize("database", "updat
 router.get("/perusahaan/:noInduk", authMiddleware, authorize("database", "read"), getOnePerusahaan);
 router.put("/perusahaan/:noInduk", authMiddleware, authorize("database", "update"), updatePerusahaan);
 
+router.get("/perusahaan/:noInduk/peserta-lengkap", authMiddleware, authorize("database", "read"), getPesertaLengkapPerusahaan);
+
 router.get(
   "/perusahaan/:noInduk/contact-person",
   authMiddleware, authorize("database", "read"),
@@ -165,8 +168,11 @@ router.post(
   upload.single("file"),
   createPenawaran,
 );
+// Kedua jalur di bawah ini dulu berpola sama, "/penawaran/:sesuatu", jadi
+// Express selalu memilih yang pertama dan getPenawaranById tidak pernah
+// terpanggil. Yang per-id dipindah ke jalur sendiri.
+router.get("/penawaran/detail/:id", authMiddleware, authorize("database", "read"), getPenawaranById);
 router.get("/penawaran/:perusahaanId", authMiddleware, authorize("database", "read"), getPenawaran);
-router.get("/penawaran/:id", authMiddleware, authorize("database", "read"), getPenawaranById);
 router.put(
   "/penawaran/:id",
   authMiddleware, authorize("database", "update"),

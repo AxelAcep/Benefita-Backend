@@ -1,5 +1,11 @@
 const { PrismaClient, Prisma } = require("@prisma/client");
 const prisma = new PrismaClient();
+const PRIORITAS_LETTERS = ["A", "B", "C", "D", "E"];
+
+const prioritasHuruf = (value) => {
+  const huruf = value?.trim().charAt(0).toUpperCase();
+  return PRIORITAS_LETTERS.includes(huruf) ? huruf : null;
+};
 
 /**
  * Controller to get a paginated and searchable list of TabPerusahaan
@@ -147,6 +153,13 @@ const createTabPerusahaan = async (req, res) => {
     } = req.body;
 
     // ================= VALIDASI
+    for (const field of ["prioritasMa", "prioritasAe"]) {
+      const value = req.body[field];
+      if (value != null && value !== "" &&
+          (typeof value !== "string" || !PRIORITAS_LETTERS.includes(value.toUpperCase()))) {
+        return res.status(400).json({ message: `${field} harus satu huruf A–E atau kosong.` });
+      }
+    }
     if (!noInduk) {
       return res.status(400).json({ message: "noInduk wajib diisi" });
     }
@@ -221,8 +234,8 @@ const createTabPerusahaan = async (req, res) => {
       ket: ket ?? null,
       fasilitas: fasilitas ?? null,
       butuhTraining: butuhTraining ?? null,
-      prioritasMa: prioritasMa ?? null,
-      prioritasAe: prioritasAe ?? null,
+      prioritasMa: prioritasHuruf(prioritasMa),
+      prioritasAe: prioritasHuruf(prioritasAe),
       group: group ?? null,
 
       // CLASSIFICATION
@@ -330,15 +343,6 @@ const getOnePerusahaan = async (req, res) => {
       return res.status(404).json({ message: "not found" });
     }
 
-    let prioritasAeNama = null;
-    if (data.prioritasAe) {
-      const pegawaiAe = await prisma.pegawai.findUnique({
-        where: { id: data.prioritasAe },
-        select: { nama: true },
-      });
-      prioritasAeNama = pegawaiAe?.nama ?? null;
-    }
-
     // ================= BASE (ALL TYPES)
     const response = {
       noInduk: data.noInduk,
@@ -352,8 +356,8 @@ const getOnePerusahaan = async (req, res) => {
       ket: data.ket,
       fasilitas: data.fasilitas,
       butuhTraining: data.butuhTraining,
-      prioritasMa: data.prioritasMa,
-      prioritasAe: prioritasAeNama,
+      prioritasMa: prioritasHuruf(data.prioritasMa),
+      prioritasAe: prioritasHuruf(data.prioritasAe),
       group: data.group,
 
       inputter: data.inputter,
@@ -465,7 +469,15 @@ const getOnePerusahaan = async (req, res) => {
 const updatePerusahaan = async (req, res) => {
   try {
     const { noInduk } = req.params;
-    const body = req.body;
+    const body = { ...req.body };
+    for (const field of ["prioritasMa", "prioritasAe"]) {
+      const value = body[field];
+      if (value != null && value !== "" &&
+          (typeof value !== "string" || !PRIORITAS_LETTERS.includes(value.toUpperCase()))) {
+        return res.status(400).json({ message: `${field} harus satu huruf A–E atau kosong.` });
+      }
+      if (value !== undefined) body[field] = prioritasHuruf(value);
+    }
 
     const existing = await prisma.tabPerusahaan.findUnique({
       where: { noInduk },
@@ -645,7 +657,7 @@ const updatePerusahaan = async (req, res) => {
 
     return res.status(200).json({
       message: "Data berhasil diupdate",
-      data: result,
+      data: { ...result, prioritasMa: prioritasHuruf(result.prioritasMa), prioritasAe: prioritasHuruf(result.prioritasAe) },
     });
   } catch (err) {
     console.error("[updatePerusahaan]", err);
@@ -915,332 +927,6 @@ const getOneContactPerson = async (req, res) => {
     });
   } catch (err) {
     console.error("[getOneContactPerson error]", err);
-    return res.status(500).json({ message: "Terjadi kesalahan server." });
-  }
-};
-
-const getDailyActivityList = async (req, res) => {
-  try {
-    const { noInduk } = req.params;
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 10;
-    const search = req.query.search || "";
-    const skip = (page - 1) * limit;
-
-    const where = {
-      perusahaanId: noInduk,
-      ...(search && {
-        OR: [
-          { kontak: { contains: search } },
-          { jenisTraining: { contains: search } },
-          { keterangan: { contains: search } },
-          { kategori: { contains: search } },
-          { perusahaan: { contains: search } },
-          { pegawai: { nama: { contains: search } } },
-        ],
-      }),
-    };
-
-    const [data, total] = await Promise.all([
-      prisma.dailyActivity.findMany({
-        where,
-        skip,
-        take: limit,
-        orderBy: { createdAt: "desc" },
-        include: {
-          pegawai: {
-            select: {
-              id: true,
-              nama: true,
-              jabatan: true,
-            },
-          },
-        },
-      }),
-      prisma.dailyActivity.count({ where }),
-    ]);
-
-    return res.status(200).json({
-      message: "Data daily activity berhasil diambil.",
-      data,
-      meta: {
-        total,
-        page,
-        limit,
-        totalPages: Math.ceil(total / limit),
-      },
-    });
-  } catch (err) {
-    console.error("[getDailyActivityList error]", err);
-    return res.status(500).json({ message: "Terjadi kesalahan server." });
-  }
-};
-
-const getOneDailyActivity = async (req, res) => {
-  try {
-    const { noInduk, id } = req.params;
-
-    const dailyActivity = await prisma.dailyActivity.findUnique({
-      where: { id },
-      include: {
-        pegawai: {
-          select: {
-            id: true,
-            nama: true,
-            jabatan: true,
-          },
-        },
-      },
-    });
-
-    if (!dailyActivity) {
-      return res.status(404).json({
-        message: "Daily activity tidak ditemukan.",
-      });
-    }
-
-    if (dailyActivity.perusahaanId !== noInduk) {
-      return res.status(403).json({
-        message: "Daily activity bukan milik perusahaan ini.",
-      });
-    }
-
-    return res.status(200).json({
-      message: "Data daily activity berhasil diambil.",
-      data: dailyActivity,
-    });
-  } catch (err) {
-    console.error("[getOneDailyActivity error]", err);
-    return res.status(500).json({ message: "Terjadi kesalahan server." });
-  }
-};
-
-const createDailyActivity = async (req, res) => {
-  try {
-    const { noInduk } = req.params;
-
-    const {
-      pegawaiId, // ini USER ID dari FE
-      kontak,
-      jenisTraining,
-      keterangan,
-      kategori,
-      inout,
-      tanggal,
-      perusahaan,
-      dateTarget,
-    } = req.body;
-
-    // LOG TEST
-    console.log("REQ BODY:", req.body);
-    console.log("USER ID (pegawaiId):", pegawaiId);
-
-    // VALIDASI
-    if (!pegawaiId) {
-      return res.status(400).json({
-        message: "Field 'pegawaiId' (userId) wajib diisi.",
-      });
-    }
-
-    if (!kontak) {
-      return res.status(400).json({
-        message: "Field 'kontak' wajib diisi.",
-      });
-    }
-
-    // CEK PERUSAHAAN
-    const perusahaanExist = await prisma.tabPerusahaan.findUnique({
-      where: { noInduk },
-    });
-
-    if (!perusahaanExist) {
-      return res.status(404).json({
-        message: `Perusahaan dengan kode ${noInduk} tidak ditemukan.`,
-      });
-    }
-
-    // AMBIL USER + PEGAWAI
-    const user = await prisma.user.findUnique({
-      where: { id: pegawaiId },
-      select: {
-        id: true,
-        pegawaiId: true,
-        pegawai: {
-          select: {
-            id: true,
-            nama: true,
-            jabatan: true,
-          },
-        },
-      },
-    });
-
-    console.log("USER FOUND:", user);
-
-    if (!user) {
-      return res.status(404).json({
-        message: `User dengan id ${pegawaiId} tidak ditemukan.`,
-      });
-    }
-
-    if (!user.pegawaiId) {
-      return res.status(404).json({
-        message: `User ini tidak terhubung ke pegawai.`,
-      });
-    }
-
-    console.log("PEGAWAI ID YANG DIPAKAI:", user.pegawaiId);
-
-    // CREATE
-    const result = await prisma.dailyActivity.create({
-      data: {
-        perusahaanId: noInduk,
-        pegawaiId: user.pegawaiId,
-        kontak: kontak || "",
-        jenisTraining: jenisTraining || "",
-        keterangan: keterangan || "",
-        kategori: kategori || "",
-        inout: inout || "",
-        tanggal: tanggal || "",
-        perusahaan: perusahaan || perusahaanExist.company || "",
-        dateTarget: dateTarget ? new Date(dateTarget) : null,
-      },
-      include: {
-        pegawai: {
-          select: {
-            id: true,
-            nama: true,
-            jabatan: true,
-          },
-        },
-      },
-    });
-
-    console.log("RESULT CREATED:", result);
-
-    return res.status(201).json({
-      message: "Daily activity berhasil ditambahkan.",
-      data: result,
-    });
-  } catch (err) {
-    console.error("[createDailyActivity error]", err);
-
-    return res.status(500).json({
-      message: "Terjadi kesalahan server.",
-    });
-  }
-};
-
-const updateDailyActivity = async (req, res) => {
-  try {
-    const { noInduk, id } = req.params;
-    const {
-      pegawaiId,
-      kontak,
-      jenisTraining,
-      keterangan,
-      kategori,
-      inout,
-      tanggal,
-      perusahaan,
-      dateTarget,
-    } = req.body;
-
-    // Cek daily activity ada & milik perusahaan ini
-    const existing = await prisma.dailyActivity.findUnique({
-      where: { id },
-    });
-
-    if (!existing) {
-      return res.status(404).json({
-        message: "Daily activity tidak ditemukan.",
-      });
-    }
-
-    if (existing.perusahaanId !== noInduk) {
-      return res.status(403).json({
-        message: "Daily activity bukan milik perusahaan ini.",
-      });
-    }
-
-    // Kalau pegawaiId diubah, validasi pegawai baru
-    if (pegawaiId && pegawaiId !== existing.pegawaiId) {
-      const pegawaiExist = await prisma.pegawai.findUnique({
-        where: { id: pegawaiId },
-      });
-      if (!pegawaiExist) {
-        return res.status(404).json({
-          message: `Pegawai dengan id ${pegawaiId} tidak ditemukan.`,
-        });
-      }
-    }
-
-    const result = await prisma.dailyActivity.update({
-      where: { id },
-      data: {
-        ...(pegawaiId !== undefined && { pegawaiId }),
-        ...(kontak !== undefined && { kontak }),
-        ...(jenisTraining !== undefined && { jenisTraining }),
-        ...(keterangan !== undefined && { keterangan }),
-        ...(kategori !== undefined && { kategori }),
-        ...(inout !== undefined && { inout }),
-        ...(tanggal !== undefined && { tanggal }),
-        ...(perusahaan !== undefined && { perusahaan }),
-        ...(dateTarget !== undefined && {
-          dateTarget: dateTarget ? new Date(dateTarget) : null, // ← tambah
-        }),
-      },
-      include: {
-        pegawai: {
-          select: {
-            id: true,
-            nama: true,
-            jabatan: true,
-          },
-        },
-      },
-    });
-
-    return res.status(200).json({
-      message: "Daily activity berhasil diperbarui.",
-      data: result,
-    });
-  } catch (err) {
-    console.error("[updateDailyActivity error]", err);
-    return res.status(500).json({ message: "Terjadi kesalahan server." });
-  }
-};
-
-const deleteDailyActivity = async (req, res) => {
-  try {
-    const { noInduk, id } = req.params;
-
-    // Cek daily activity ada & milik perusahaan ini
-    const existing = await prisma.dailyActivity.findUnique({
-      where: { id },
-    });
-
-    if (!existing) {
-      return res.status(404).json({
-        message: "Daily activity tidak ditemukan.",
-      });
-    }
-
-    if (existing.perusahaanId !== noInduk) {
-      return res.status(403).json({
-        message: "Daily activity bukan milik perusahaan ini.",
-      });
-    }
-
-    await prisma.dailyActivity.delete({
-      where: { id },
-    });
-
-    return res.status(200).json({
-      message: "Daily activity berhasil dihapus.",
-    });
-  } catch (err) {
-    console.error("[deleteDailyActivity error]", err);
     return res.status(500).json({ message: "Terjadi kesalahan server." });
   }
 };
@@ -1552,7 +1238,11 @@ const createPosPerusahaan = async (req, res) => {
   try {
     const { noInduk, nama, jabatan, acc, followUp } = req.body;
 
-    if ((!noInduk || !nama || !jabatan, !acc)) {
+    // Dulu ditulis dengan operator koma, sehingga seluruh ruas kiri dibuang
+    // dan yang diperiksa hanya !acc. noInduk, nama dan jabatan yang kosong
+    // lolos begitu saja. acc sendiri tidak lagi wajib: data lama tabpos
+    // tidak punya kolom itu.
+    if (!noInduk || !nama || !jabatan) {
       return res
         .status(400)
         .json({ message: "noInduk, nama, dan jabatan wajib diisi." });
@@ -2654,8 +2344,6 @@ const getPerusahaanIsoList = async (req, res) => {
   }
 };
 
-const PRIORITAS_LETTERS = ["A", "B", "C", "D", "E"];
-
 /**
  * Daftar perusahaan yang difilter by Prioritas MA / Prioritas AE (field asli
  * TabPerusahaan.prioritasMa / prioritasAe). Data aslinya kotor — harusnya cuma
@@ -2767,8 +2455,8 @@ const getPerusahaanPrioritasList = async (req, res) => {
         alamat: row.alamat,
         telp: row.telp,
         email: row.email,
-        prioritasMa: row.prioritasMa,
-        prioritasAe: row.prioritasAe,
+        prioritasMa: prioritasHuruf(row.prioritasMa),
+        prioritasAe: prioritasHuruf(row.prioritasAe),
         updatter: row.updatter,
         updateTerakhir: row.dateUpdate,
         env: akses.ENV ?? null,
@@ -3128,11 +2816,7 @@ module.exports = {
   updateContactPerson,
   deleteContactPerson,
   getOneContactPerson,
-  getDailyActivityList,
-  getOneDailyActivity,
-  createDailyActivity,
-  updateDailyActivity,
-  deleteDailyActivity,
+  ...require("./perusahaan-daily.controller"),
   getHakAksesPerusahaan,
   editHakAksesPerusahaan,
   getLogPerusahaan,

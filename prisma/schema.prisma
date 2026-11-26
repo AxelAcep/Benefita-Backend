@@ -85,6 +85,10 @@ model Pegawai {
   pengajuanIzin            PengajuanIzin[]
   permintaanSurat          PermintaanNomorSurat[]
   inputNeraca              TableNeraca[]            @relation("inputNeraca")
+  asapDikirim              Asap[]                   @relation("AsapKirimKe")
+  asapDibuat               Asap[]                   @relation("AsapDibuatOleh")
+  tugasSebagaiPic          Tugas[]                  @relation("TugasPic")
+  tugasSebagaiPenerima     Tugas[]                  @relation("TugasPenerima")
   updateNeraca             TableNeraca[]            @relation("updateNeraca")
   umkPic                   Umk[]                    @relation("UmkPic")
   umkInputter              Umk[]                    @relation("UmkInputter")
@@ -317,6 +321,8 @@ model TabPerusahaan {
   posPerusahaan          TabPosPerusahaan[]
   permohonanHakAkses     PermohonanHakAkses[]
   penawaran              Penawaran[]
+  asap                   Asap[]
+  tugas                  Tugas[]
   pengajuanJudulTraining PengajuanJudulTraining[]
   pesertaTraining        PesertaTraining[]
   pesertaLengkap         SertifikatPelatihan[]
@@ -424,7 +430,17 @@ model TabPosPerusahaan {
   jabatan  String  @db.VarChar(255)
   followUp String? @map("FOLLOW_UP") @db.VarChar(255)
   noInduk  String  @map("NO_INDUK") @db.VarChar(50)
-  acc      String  @map("ACC") @db.VarChar(255)
+  // Boleh kosong sejak migrasi tabpos: sumber lamanya tidak punya kolom
+  // ACC sama sekali, dan mengarangnya lebih buruk daripada mengosongkan.
+  acc      String? @map("ACC") @db.VarChar(255)
+
+  // tabpos.id, kunci idempotensi migrasi.
+  sumberId     Int?      @unique @map("sumber_id")
+  // tabpos.posisi, "P" atau "F". Ditulis sebagai slug yang sama dengan
+  // ContactPersonPerusahaan.posisi: alamat-pusat / alamat-factory.
+  posisi       String?   @map("posisi")
+  // tabpos.tgl berformat yyyymmdd.
+  tanggalKirim DateTime? @map("tanggal_kirim")
 
   perusahaan TabPerusahaan @relation(fields: [noInduk], references: [noInduk])
 
@@ -436,6 +452,15 @@ model Penawaran {
   kodePelatihan String[]
   tanggal       DateTime @default(now())
   filePath      String?  @db.VarChar(500)
+
+  // Kolom surat penawaran dari tabSurat_Marketing. Sebelumnya tidak punya
+  // tempat, padahal nomor surat dan pengirimnya yang dipakai menelusuri
+  // penawaran lama.
+  sumberId   Int?    @unique @map("sumber_id")
+  noSurat    String? @map("no_surat")
+  keterangan String?
+  tujuan     String?
+  pengirim   String?
 
   perusahaanId String
   perusahaan   TabPerusahaan @relation(fields: [perusahaanId], references: [noInduk])
@@ -1481,4 +1506,79 @@ model Permission {
 
   @@unique([role, modul])
   @@map("permission")
+}
+
+/// Saran tindak lanjut untuk satu perusahaan, menu BDO & Aktivitas > ASAP.
+/// Sumbernya tabASAP pada MySQL lama.
+model Asap {
+  id       String @id @default(cuid())
+  /// tabASAP.id_ASAP, kunci idempotensi migrasi.
+  sumberId Int?   @unique @map("sumber_id")
+
+  perusahaanId String? @map("perusahaan_id") @db.VarChar(50)
+  saran        String
+  /// ENV, CSR, TSM atau EPM. Kosong pada sebagian data lama.
+  kategori     String? @db.VarChar(10)
+
+  /// Pegawai yang dituju. Nama mentahnya ikut disimpan karena sebagian
+  /// baris lama memakai ejaan yang tidak lagi ada di tabel pegawai.
+  kirimKeId   String? @map("kirim_ke_id")
+  kirimKeNama String? @map("kirim_ke_nama")
+
+  /// tabASAP.ID_sambung: menyambung ke tugas yang lahir dari saran ini.
+  sambungId Int? @map("sambung_id")
+
+  tanggal     DateTime
+  dibuatOleh  String?  @map("dibuat_oleh")
+  selesai     Boolean  @default(false)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  perusahaan TabPerusahaan? @relation(fields: [perusahaanId], references: [noInduk])
+  kirimKe    Pegawai?       @relation("AsapKirimKe", fields: [kirimKeId], references: [id])
+  pembuat    Pegawai?       @relation("AsapDibuatOleh", fields: [dibuatOleh], references: [id])
+
+  @@index([kirimKeId])
+  @@index([perusahaanId])
+  @@map("asap")
+}
+
+/// Tugas dan pelaporan, menu BDO & Aktivitas > Tugas.
+/// Sumbernya tabReminder pada MySQL lama.
+model Tugas {
+  id       String @id @default(cuid())
+  /// tabReminder.ID
+  sumberId Int?   @unique @map("sumber_id")
+
+  perusahaanId String? @map("perusahaan_id") @db.VarChar(50)
+  kategori     String? @db.VarChar(10)
+  kegiatan     String
+
+  /// Pelaksana tugas.
+  picId   String? @map("pic_id")
+  picNama String? @map("pic_nama")
+  /// Atasan yang menerima laporan. Kosong berarti tugas tanpa pelaporan.
+  penerimaId   String? @map("penerima_id")
+  penerimaNama String? @map("penerima_nama")
+
+  /// tabReminder.ID_sambung: saran ASAP yang melahirkan tugas ini.
+  sambungId Int? @map("sambung_id")
+
+  tanggalInput DateTime  @map("tanggal_input")
+  dueDate      DateTime? @map("due_date")
+  /// tabReminder.Status "Close". Kosong berarti masih berjalan, dan itulah
+  /// yang memunculkan pengingat di dashboard.
+  selesai      Boolean   @default(false)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  perusahaan TabPerusahaan? @relation(fields: [perusahaanId], references: [noInduk])
+  pic        Pegawai?       @relation("TugasPic", fields: [picId], references: [id])
+  penerima   Pegawai?       @relation("TugasPenerima", fields: [penerimaId], references: [id])
+
+  @@index([picId])
+  @@index([penerimaId])
+  @@index([selesai])
+  @@map("tugas")
 }

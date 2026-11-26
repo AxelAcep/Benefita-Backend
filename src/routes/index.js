@@ -16,6 +16,7 @@ const lspRoutes = require("./lsp.routes");
 const jurnalRoutes = require("./jurnal.routes");
 const permissionRoutes = require("./permission.routes");
 const roleRoutes = require("./role.routes");
+const bdoRoutes = require("./bdo.routes");
 
 const router = express.Router();
 
@@ -32,6 +33,7 @@ router.use("/accounting", accountingRoutes);
 router.use("/public", publicRoutes);
 router.use("/konfirmasi", konfirmasiRoutes);
 router.use("/lsp", lspRoutes);
+router.use("/bdo", bdoRoutes);
 router.use("/jurnal", jurnalRoutes);
 router.use("/permission", permissionRoutes);
 router.use("/role", roleRoutes);

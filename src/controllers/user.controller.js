@@ -384,12 +384,16 @@ const logout = async (req, res) => {
 
 const getPegawaiDropdown = async (req, res) => {
   try {
-    // Query ke database untuk mendapatkan pegawai dengan departemen "Marketing & Sales"
+    // Dropdown ini mengisi hak akses ENV/CSR/TSM/EPM pada detail perusahaan,
+    // jadi isinya Account Executive yang masih aktif saja.
+    //
+    // Dulu disaring lewat role user MARKETING_STAFF / MARKETING_SEMENTARA.
+    // Itu meleset: role menentukan izin aplikasi, bukan jabatan, dan pegawai
+    // yang sudah tidak aktif ikut terbawa karena statusAktif tidak diperiksa.
     const pegawai = await prisma.pegawai.findMany({
       where: {
-        user: {
-          role: { in: ["MARKETING_STAFF", "MARKETING_SEMENTARA"] },
-        },
+        statusAktif: true,
+        jabatan: "Account Executive",
       },
       select: {
         id: true,
@@ -397,15 +401,8 @@ const getPegawaiDropdown = async (req, res) => {
         prefix: true,
         kode: true,
       },
+      orderBy: { nama: "asc" },
     });
-
-    // Jika tidak ada data, kembalikan response kosong
-    if (!pegawai || pegawai.length === 0) {
-      return res.status(404).json({
-        message: "Tidak ada pegawai di departemen Marketing & Sales.",
-        data: [],
-      });
-    }
 
     // Kembalikan data pegawai
     return res.status(200).json({
