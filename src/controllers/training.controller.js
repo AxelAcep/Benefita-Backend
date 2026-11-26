@@ -961,6 +961,29 @@ const updateJudulTraining = async (req, res) => {
 };
 
 // GET PAGINATION
+/**
+ * Daftar tipe yang benar-benar dipakai di tabel judul_training, untuk
+ * mengisi dropdown filter dan formulir. Sebelumnya frontend memaku dua
+ * daftar berbeda: ["CSR","K3","HR","ENV"] di filter dan
+ * ["ENV","CSR","TSM","EPM"] di modal, pada halaman yang sama.
+ */
+const getJudulTrainingTipeList = async (req, res) => {
+  try {
+    const rows = await prisma.judulTraining.findMany({
+      distinct: ["tipe"],
+      select: { tipe: true },
+      orderBy: { tipe: "asc" },
+    });
+
+    const tipe = rows.map((r) => r.tipe).filter(Boolean);
+
+    return res.json({ data: tipe });
+  } catch (err) {
+    console.error("Gagal mengambil daftar tipe judul training:", err);
+    return res.status(500).json({ message: "Gagal mengambil daftar tipe." });
+  }
+};
+
 const getJudulTraining = async (req, res) => {
   try {
     const { page = 1, limit = 10, search = "", tipe, kode } = req.query;
@@ -1705,6 +1728,7 @@ module.exports = {
   getJudulTrainingById,
   updateJudulTraining,
   getJudulTraining,
+  getJudulTrainingTipeList,
 
   getListPerusahaan,
   getRekapEvaluasi,

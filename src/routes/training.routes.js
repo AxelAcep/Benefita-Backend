@@ -23,6 +23,7 @@ const {
   getJudulTrainingById,
   updateJudulTraining,
   getJudulTraining,
+  getJudulTrainingTipeList,
 
   createJadwalTraining,
   updateJadwalTraining,
@@ -86,6 +87,13 @@ router.put(
   updateJudulTraining,
 );
 router.get("/judul-training", authMiddleware, getJudulTraining);
+// Harus didaftarkan SEBELUM "/judul-training/:id", kalau tidak "tipe"
+// tertangkap sebagai nilai :id.
+router.get(
+  "/judul-training/tipe",
+  authMiddleware,
+  getJudulTrainingTipeList,
+);
 router.get("/judul-training/:id", authMiddleware, getJudulTrainingById);
 
 router.get("/jadwal-training", authMiddleware, getJadwalTraining);
