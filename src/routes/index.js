@@ -15,6 +15,7 @@ const konfirmasiRoutes = require("./konfirmasi.routes");
 const lspRoutes = require("./lsp.routes");
 const jurnalRoutes = require("./jurnal.routes");
 const permissionRoutes = require("./permission.routes");
+const roleRoutes = require("./role.routes");
 
 const router = express.Router();
 
@@ -33,5 +34,6 @@ router.use("/konfirmasi", konfirmasiRoutes);
 router.use("/lsp", lspRoutes);
 router.use("/jurnal", jurnalRoutes);
 router.use("/permission", permissionRoutes);
+router.use("/role", roleRoutes);
 
 module.exports = router;

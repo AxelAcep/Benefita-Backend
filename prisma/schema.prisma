@@ -7,14 +7,27 @@ generator client {
   provider = "prisma-client-js"
 }
 
-enum RoleStatus {
-  SUPER_ADMIN
-  ADMIN
-  FINANCE
-  DAILY_ADMIN
-  MARKETING_STAFF
-  MARKETING_SEMENTARA
-  TEKNIS
+/// Role pengguna. Dulu enum RoleStatus, jadi tidak bisa ditambah tanpa
+/// migrasi. Sekarang tabel, supaya role baru bisa dibuat dari halaman
+/// pengaturan dan langsung punya baris izinnya sendiri.
+model Role {
+  id        String   @id @default(cuid())
+  /// Dipakai sebagai nilai pada User.role dan Permission.role, serta di
+  /// dalam JWT. Huruf besar dengan garis bawah, contoh MARKETING_STAFF.
+  kode      String   @unique
+  nama      String
+  deskripsi String?
+  /// Role bawaan sistem tidak boleh dihapus: ada pengguna yang memakainya
+  /// dan sebagian aturan backend menyebutnya langsung, misal SUPER_ADMIN.
+  bawaan    Boolean  @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users      User[]
+  permission Permission[]
+
+  @@map("role")
 }
 
 model Pegawai {
@@ -97,7 +110,8 @@ model User {
   email         String          @unique
   emailGmail    String?
   password      String
-  role          RoleStatus
+  role          String
+  roleRef       Role            @relation(fields: [role], references: [kode])
   lastOnlineAt  DateTime?
   lastIpAddress String?
   createdAt     DateTime        @default(now())
@@ -1355,13 +1369,14 @@ model PeriodeAkuntansi {
 /// dipertajam dari level kelompok ("training") ke level halaman
 /// ("training.tuk") tanpa perlu migrasi.
 model Permission {
-  id     String     @id @default(cuid())
-  role   RoleStatus
-  modul  String
-  create Boolean    @default(false)
-  read   Boolean    @default(false)
-  update Boolean    @default(false)
-  delete Boolean    @default(false)
+  id      String @id @default(cuid())
+  role    String
+  roleRef Role   @relation(fields: [role], references: [kode], onDelete: Cascade)
+  modul   String
+  create Boolean @default(false)
+  read   Boolean @default(false)
+  update Boolean @default(false)
+  delete Boolean @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

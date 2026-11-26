@@ -7,7 +7,7 @@
  * matriks, satu ceklis yang salah bisa membuat role lain menaikkan izinnya
  * sendiri, atau membuat semua orang terkunci tanpa jalan balik.
  */
-const { PrismaClient, RoleStatus } = require("@prisma/client");
+const { PrismaClient } = require("@prisma/client");
 const {
   resetCachePermission,
   AKSI_VALID,
@@ -15,7 +15,17 @@ const {
 
 const prisma = new PrismaClient();
 
-const ROLES = Object.values(RoleStatus);
+/**
+ * Daftar role dibaca dari tabel, bukan dari enum. Dulu Object.values(
+ * RoleStatus): menambah role berarti migrasi baru.
+ */
+const ambilKodeRole = async () => {
+  const rows = await prisma.role.findMany({
+    select: { kode: true },
+    orderBy: { kode: "asc" },
+  });
+  return rows.map((r) => r.kode);
+};
 
 /**
  * GET /api/permission
@@ -23,15 +33,18 @@ const ROLES = Object.values(RoleStatus);
  */
 const getPermissionMatrix = async (req, res) => {
   try {
-    const rows = await prisma.permission.findMany({
-      orderBy: [{ modul: "asc" }, { role: "asc" }],
-    });
+    const [rows, roles] = await Promise.all([
+      prisma.permission.findMany({
+        orderBy: [{ modul: "asc" }, { role: "asc" }],
+      }),
+      prisma.role.findMany({ orderBy: { kode: "asc" } }),
+    ]);
 
     const modul = [...new Set(rows.map((r) => r.modul))];
 
     return res.json({
       data: rows,
-      meta: { roles: ROLES, modul, aksi: AKSI_VALID },
+      meta: { roles, modul, aksi: AKSI_VALID },
     });
   } catch (err) {
     console.error("Gagal mengambil matriks hak akses:", err);
@@ -58,6 +71,7 @@ const updatePermissionMatrix = async (req, res) => {
 
     // Validasi dulu seluruh isi, baru tulis. Supaya tidak ada keadaan
     // setengah tersimpan kalau ada satu baris yang bentuknya salah.
+    const ROLES = await ambilKodeRole();
     const bersih = [];
     for (const [i, item] of items.entries()) {
       if (!ROLES.includes(item?.role)) {

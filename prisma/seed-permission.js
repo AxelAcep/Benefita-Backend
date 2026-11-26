@@ -14,7 +14,7 @@
  *
  * Jalankan: node prisma/seed-permission.js
  */
-const { PrismaClient, RoleStatus } = require("@prisma/client");
+const { PrismaClient } = require("@prisma/client");
 
 const prisma = new PrismaClient();
 
@@ -44,17 +44,40 @@ const MODUL_TERBATAS = {
   pengaturan: ["SUPER_ADMIN"],
 };
 
-const ROLES = Object.values(RoleStatus);
+/**
+ * Modul yang semua role boleh BACA, apa pun batasan lainnya. Menulis tetap
+ * mengikuti aturan modul itu sendiri.
+ */
+const BACA_UNTUK_SEMUA = ["training", "input"];
 
 function izinUntuk(role, modul) {
   const dibatasi = MODUL_TERBATAS[modul];
   const boleh = dibatasi ? dibatasi.includes(role) : true;
-  return { create: boleh, read: boleh, update: boleh, delete: boleh };
+
+  return {
+    create: boleh,
+    read: boleh || BACA_UNTUK_SEMUA.includes(modul),
+    update: boleh,
+    delete: boleh,
+  };
 }
 
 async function main() {
+  // Role dibaca dari tabel, bukan dari enum: role baru yang dibuat lewat
+  // halaman pengaturan ikut terisi tanpa mengubah berkas ini.
+  const ROLES = (
+    await prisma.role.findMany({ select: { kode: true }, orderBy: { kode: "asc" } })
+  ).map((r) => r.kode);
+
+  if (ROLES.length === 0) {
+    throw new Error(
+      "Tabel role masih kosong. Jalankan migrasi 20261126120000_role_jadi_tabel dulu.",
+    );
+  }
+
   let dibuat = 0;
   let dilewati = 0;
+  let dibaca = 0;
 
   for (const role of ROLES) {
     for (const modul of MODUL) {
@@ -62,9 +85,18 @@ async function main() {
         where: { role_modul: { role, modul } },
       });
 
-      // Jangan timpa yang sudah diatur manual lewat halaman ceklis.
       if (sudahAda) {
-        dilewati++;
+        // Baris yang sudah ada tidak ditimpa, kecuali satu hal: modul yang
+        // semua role boleh baca dipastikan read-nya menyala.
+        if (BACA_UNTUK_SEMUA.includes(modul) && !sudahAda.read) {
+          await prisma.permission.update({
+            where: { role_modul: { role, modul } },
+            data: { read: true },
+          });
+          dibaca++;
+        } else {
+          dilewati++;
+        }
         continue;
       }
 
@@ -76,9 +108,10 @@ async function main() {
   }
 
   console.log(
-    `Seed hak akses selesai: ${dibuat} baris dibuat, ${dilewati} dilewati (sudah ada).`,
+    `Seed hak akses selesai: ${dibuat} dibuat, ${dibaca} dinyalakan read, ${dilewati} dilewati.`,
   );
   console.log(`${ROLES.length} role x ${MODUL.length} modul.`);
+  console.log(`Baca untuk semua role: ${BACA_UNTUK_SEMUA.join(", ")}.`);
 }
 
 main()
