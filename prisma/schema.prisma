@@ -319,6 +319,7 @@ model TabPerusahaan {
   penawaran              Penawaran[]
   pengajuanJudulTraining PengajuanJudulTraining[]
   pesertaTraining        PesertaTraining[]
+  pesertaLengkap         SertifikatPelatihan[]
   permintaanSurat        PermintaanNomorSurat[]
   konfirmasi             Konfirmasi[]
 }
@@ -329,12 +330,23 @@ model ContactPersonPerusahaan {
   nama            String  @map("NAMA") @db.VarChar(255)
   teknisTertinggi Boolean @default(false) @map("TEKNIS_TERTINGGI")
   jabatan         String? @map("JABATAN") @db.VarChar(255)
-  hp              String? @map("HP") @db.VarChar(50)
+  /// Sebagian baris sumber memuat beberapa nomor dipisah titik koma,
+  /// terpanjang 73 karakter, jadi 50 tidak cukup.
+  hp              String? @map("HP") @db.VarChar(100)
   email           String? @map("EMAIL") @db.VarChar(255)
   posisi          String? @map("POSISI") @db.VarChar(50) // "Alamat Pusat" | "Alamat Factory"
   keuangan        String? @map("KEUANGAN") @db.VarChar(50) // "Penagihan" | "-"
   minta           String? @map("MINTA") @db.VarChar(255)
   ket             String? @map("KET") @db.Text
+
+  /// tblmanager.mjnid. Dipakai agar migrasi bisa diulang tanpa menggandakan.
+  sumberId     Int?      @unique @map("sumber_id")
+  /// tblmanager.mjtanggal — kapan kontak ini dicatat.
+  tanggalCatat DateTime? @map("tanggal_catat")
+  /// tblmanager.mjdivisi
+  divisi       String?   @map("DIVISI") @db.VarChar(255)
+  /// tblmanager.mjprioritas selain "penagihan", misal "1", "2c", "3".
+  prioritas    String?   @map("PRIORITAS") @db.VarChar(50)
 
   // Relasi ke TabPerusahaan
   perusahaan TabPerusahaan @relation(fields: [kodePerusahaan], references: [noInduk], onDelete: Cascade)
@@ -349,11 +361,14 @@ model ContactPersonPerusahaan {
 
 model DailyActivity {
   id            String    @id @default(cuid()) @map("ID")
-  pegawaiId     String    @map("PEGAWAI_ID") @db.VarChar(50) // Foreign key ke Pegawai
+  sumberId      Int?      @unique
+  nama          String    @default("") @map("NAMA")
+  followUp      String?   @map("FOLLOW_UP")
+  pegawaiId     String?   @map("PEGAWAI_ID") @db.VarChar(50) // Foreign key ke Pegawai
   perusahaanId  String    @map("PERUSAHAAN_ID") @db.VarChar(50) // Foreign key ke TabPerusahaan
   kontak        String    @map("KONTAK") @db.VarChar(255)
   jenisTraining String    @map("JENIS_TRAINING") @db.VarChar(255)
-  keterangan    String    @map("KETERANGAN") @db.VarChar(255)
+  keterangan    String    @map("KETERANGAN") @db.Text
   kategori      String    @map("KATEGORI") @db.VarChar(255)
   inout         String    @map("INOUT") @db.VarChar(50)
   tanggal       String    @map("TANGGAL") @db.VarChar(50)
@@ -361,7 +376,7 @@ model DailyActivity {
   perusahaan    String    @map("PERUSAHAAN") @db.VarChar(255)
 
   // Relasi ke Pegawai
-  pegawai Pegawai @relation(fields: [pegawaiId], references: [id], onDelete: Cascade)
+  pegawai Pegawai? @relation(fields: [pegawaiId], references: [id], onDelete: SetNull)
 
   // Relasi ke TabPerusahaan
   tabPerusahaan TabPerusahaan @relation(fields: [perusahaanId], references: [noInduk], onDelete: Cascade)
@@ -505,6 +520,7 @@ model Trainer {
 
   jadwalTraining TrainerOnJadwal[]
   jadwalHari     TrainerOnJadwalHari[]
+  evaluasiTrainer EvaluasiTrainer[]
 
   @@map("kontak")
 }
@@ -544,6 +560,7 @@ model JudulTraining {
   hari          Int
   biayaOffline  Int
   biayaOnline   Int
+  biayaSertifikasi Int?
   batch         Int
   brosur        String? // path/url file brosur
 
@@ -597,6 +614,9 @@ model JadwalTraining {
   peserta       PesertaTraining[]
   konfirmasi    Konfirmasi[]
   hariTrainer   JadwalTrainingHari[]
+  sertifikatPelatihan SertifikatPelatihan[]
+  evaluasiPelaksanaan EvaluasiPelaksanaan[]
+  evaluasiTrainer EvaluasiTrainer[]
 
   @@map("jadwal_training")
 }
@@ -709,6 +729,7 @@ model PesertaTraining {
   infoPenagihan  String?
   tglBayar       DateTime?
   noInvoice      String?
+  tanggalInvoice DateTime? @db.Date
   noKwitansi     String?
 
   // Relasi ke Pegawai
@@ -733,10 +754,42 @@ model PesertaTraining {
   tglUpdate DateTime @updatedAt
 
   evaluasi   EvaluasiPelatihan?
+  evaluasiPelaksanaan EvaluasiPelaksanaan[]
+  evaluasiTrainer EvaluasiTrainer[]
   konfirmasi Konfirmasi[]
   pesertaUji PesertaUji[]
+  sertifikatPelatihan SertifikatPelatihan[]
 
   @@map("peserta_training")
+}
+
+model SertifikatPelatihan {
+  id Int @id @default(autoincrement())
+  sumberId Int? @unique
+  noJadwal String?
+  noJadwalLama String?
+  noIndukPerusahaan String? @db.VarChar(50)
+  noIndukPerusahaanLama String?
+  pesertaTrainingId Int?
+  nama String
+  jabatan String?
+  statusKaryawan String?
+  kodePelatihan String?
+  periodePelatihan String?
+  instansi String?
+  noSertifikat String?
+  noReg String?
+  ujian String?
+  updatedAt DateTime @default(now()) @updatedAt
+
+  jadwalTraining JadwalTraining? @relation(fields: [noJadwal], references: [noJadwal])
+  perusahaan TabPerusahaan? @relation(fields: [noIndukPerusahaan], references: [noInduk])
+  pesertaTraining PesertaTraining? @relation(fields: [pesertaTrainingId], references: [id])
+
+  @@index([noJadwal])
+  @@index([pesertaTrainingId])
+  @@index([noIndukPerusahaan])
+  @@map("sertifikat_pelatihan")
 }
 
 model Konfirmasi {
@@ -922,6 +975,51 @@ model EvaluasiPelatihanDiminati {
 
   @@id([evaluasiId, judulTrainingId])
   @@map("evaluasi_pelatihan_diminati")
+}
+
+// Respons lama disimpan per ID sumber karena satu peserta bisa mengisi ulang.
+model EvaluasiPelaksanaan {
+  id Int @id @default(autoincrement())
+  sumberId Int @unique
+  noJadwal String
+  noIndukPesLama String
+  pesertaTrainingId Int?
+
+  nilaiSistematikaMateri Int?
+  nilaiTampilanSlide Int?
+  nilaiPenerapanMateri Int?
+  nilaiAlokasiWaktu Int?
+  nilaiPeningkatanKompetensi Int?
+  saranPelaksanaan String? @db.Text
+
+  jadwalTraining JadwalTraining @relation(fields: [noJadwal], references: [noJadwal])
+  pesertaTraining PesertaTraining? @relation(fields: [pesertaTrainingId], references: [id])
+
+  @@index([noJadwal])
+  @@index([pesertaTrainingId])
+  @@map("evaluasi_pelaksanaan")
+}
+
+model EvaluasiTrainer {
+  id Int @id @default(autoincrement())
+  sumberId Int @unique
+  noJadwal String
+  noIndukPesLama String
+  pesertaTrainingId Int?
+  trainerKode String
+
+  nilaiPenjelasan Int?
+  nilaiPenguasaan Int?
+  nilaiSuasana Int?
+  saranTrainer String? @db.Text
+
+  jadwalTraining JadwalTraining @relation(fields: [noJadwal], references: [noJadwal])
+  pesertaTraining PesertaTraining? @relation(fields: [pesertaTrainingId], references: [id])
+  trainer Trainer @relation(fields: [trainerKode], references: [kode])
+
+  @@index([noJadwal, trainerKode])
+  @@index([pesertaTrainingId])
+  @@map("evaluasi_trainer")
 }
 
 enum JenisIzin {
