@@ -69,6 +69,7 @@ model Pegawai {
   dailyActivities          DailyActivity[]
   hakAksesKaryawan         HakAksesKaryawan[]
   permohonanHakAkses       PermohonanHakAkses[]
+  permohonanDiproses       PermohonanHakAkses[]     @relation("PermohonanDiprosesOleh")
   pengajuanJudulTraining   PengajuanJudulTraining[]
   jadwalDiupdate           JadwalTraining[]
   pesertaDiinput           PesertaTraining[]        @relation("PesertaInputOleh")
@@ -479,8 +480,13 @@ model PermohonanHakAkses {
   terima       Boolean?
   tanggal      DateTime @default(now())
 
+  /// Admin yang menyetujui atau menolak, dan kapan. Kosong selama pending.
+  diprosesOleh     String?   @map("diproses_oleh")
+  tanggalKeputusan DateTime? @map("tanggal_keputusan")
+
   perusahaan TabPerusahaan @relation(fields: [perusahaanId], references: [noInduk])
   pegawai    Pegawai       @relation(fields: [pegawaiId], references: [id])
+  pemroses   Pegawai?      @relation("PermohonanDiprosesOleh", fields: [diprosesOleh], references: [id])
 
   @@map("permohonan_hak_akses")
 }

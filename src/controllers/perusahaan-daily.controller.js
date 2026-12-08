@@ -80,4 +80,52 @@ async function deleteDailyActivity(req, res) {
     return res.json({ message: 'Daily activity berhasil dihapus.' });
   } catch (error) { console.error('[daily:delete]', error); return res.status(500).json({ message: 'Gagal menghapus daily activity.' }); }
 }
-module.exports = { getDailyActivityList, getOneDailyActivity, createDailyActivity, updateDailyActivity, deleteDailyActivity };
+/**
+ * Rekap daily lintas perusahaan, untuk tab Database -> Daily (BUG-004).
+ *
+ * Gunanya: Marketing bisa melihat perusahaan mana yang sudah di-follow-up
+ * dan oleh siapa, supaya tidak menghubungi perusahaan yang sama dua kali.
+ *
+ * Sebelumnya tab itu memakai getDailyActivityList dengan nomor induk
+ * "daily". Tidak ada perusahaan bernomor induk itu, jadi jawabannya selalu
+ * 404 — untuk SUPER_ADMIN sekalipun. Rekap ini tidak pernah benar-benar ada.
+ *
+ * Baca saja. Menambah dan mengubah daily tetap lewat halaman detail tiap
+ * perusahaan, yang sudah punya penjagaan sendiri.
+ *
+ * Query: page, limit, search, tanggal (yyyy-mm-dd, WIB, opsional).
+ */
+async function getDailyActivityRekap(req, res) {
+  try {
+    const page = Number(req.query.page ?? 1), limit = Number(req.query.limit ?? 10);
+    if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(limit) || limit < 1 || limit > 100 || !Number.isSafeInteger((page-1)*limit) || (req.query.search !== undefined && typeof req.query.search !== 'string')) return bad(res, 'Parameter pencarian atau halaman tidak valid.');
+    const tanggal = req.query.tanggal;
+    if (tanggal !== undefined && tanggal !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) return bad(res, 'Format tanggal harus yyyy-mm-dd.');
+
+    const search = (req.query.search || '').trim();
+    const saring = [];
+    if (search) saring.push({ OR: [
+      ...['nama', 'kontak', 'followUp', 'jenisTraining', 'keterangan', 'kategori', 'perusahaan', 'perusahaanId'].map(key => ({ [key]: { contains: search, mode: 'insensitive' } })),
+      { pegawai: { nama: { contains: search, mode: 'insensitive' } } },
+    ] });
+    if (tanggal) {
+      // Satu hari penuh menurut jam Jakarta.
+      const mulai = new Date(`${tanggal}T00:00:00+07:00`);
+      if (Number.isNaN(mulai.getTime())) return bad(res, 'Tanggal tidak valid.');
+      saring.push({ createdAt: { gte: mulai, lt: new Date(mulai.getTime() + 86400000) } });
+    }
+    const where = saring.length ? { AND: saring } : {};
+
+    const [data, total] = await prisma.$transaction([
+      prisma.dailyActivity.findMany({
+        where, skip: (page-1)*limit, take: limit,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        include: { ...include, tabPerusahaan: { select: { noInduk: true, company: true, jenisInstansi: true } } },
+      }),
+      prisma.dailyActivity.count({ where }),
+    ], { isolationLevel: 'RepeatableRead' });
+    return res.json({ data, meta: { total, page, limit, totalPages: Math.max(1, Math.ceil(total/limit)) } });
+  } catch (error) { console.error('[daily:rekap]', error); return res.status(500).json({ message: 'Gagal mengambil rekap daily.' }); }
+}
+
+module.exports = { getDailyActivityList, getDailyActivityRekap, getOneDailyActivity, createDailyActivity, updateDailyActivity, deleteDailyActivity };

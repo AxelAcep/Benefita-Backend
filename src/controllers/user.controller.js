@@ -3,6 +3,7 @@ const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
 const { sendOTP } = require("../middlewares/whatsapp.middleware");
+const { normalEmail } = require("../utils/email");
 
 const prisma = new PrismaClient();
 
@@ -79,8 +80,8 @@ const createAndSendOTP = async (userId, phone, deviceHash) => {
 
 const createUser = async (req, res) => {
   try {
-    const { phone, email, password, role, nama, jabatan, departemen } =
-      req.body;
+    const { phone, password, role, nama, jabatan, departemen } = req.body;
+    const email = normalEmail(req.body.email);
 
     // Versi lama memakai operator koma di dalam kurung:
     //   (!email || !phone || ... || !jabatan, !departemen)
@@ -148,7 +149,8 @@ const createUser = async (req, res) => {
  */
 const login = async (req, res) => {
   try {
-    const { email, password, deviceHash, deviceLabel } = req.body;
+    const { password, deviceHash, deviceLabel } = req.body;
+    const email = normalEmail(req.body.email);
 
     if (!email || !password || !deviceHash) {
       return res
@@ -229,7 +231,8 @@ const login = async (req, res) => {
  */
 const verifyOtp = async (req, res) => {
   try {
-    const { email, code, deviceHash, deviceLabel } = req.body;
+    const { code, deviceHash, deviceLabel } = req.body;
+    const email = normalEmail(req.body.email);
 
     if (!email || !code || !deviceHash) {
       return res

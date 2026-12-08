@@ -12,6 +12,7 @@ const {
   deleteContactPerson,
   getOneContactPerson,
   getDailyActivityList,
+  getDailyActivityRekap,
   getOneDailyActivity,
   createDailyActivity,
   updateDailyActivity,
@@ -105,7 +106,11 @@ router.get(
   authMiddleware, authorize("database", "read"),
   getHakAksesPerusahaan,
 );
-router.put("/perusahaan/hak-akses", authMiddleware, authorize("database", "update"), editHakAksesPerusahaan);
+// Mengubah pemilik ENV/CSR/TSM/EPM langsung: hanya admin (BUG-005).
+// Dulu cukup database.update, yang juga dipegang Marketing karena dipakai
+// untuk contact person dan daily. Role lain mengajukan lewat
+// /permohonan-hak-akses dan menunggu persetujuan.
+router.put("/perusahaan/hak-akses", authMiddleware, authorize("hak_akses_perusahaan", "update"), editHakAksesPerusahaan);
 
 // Route dengan parameter dinamis
 router.get("/perusahaan/:noInduk", authMiddleware, authorize("database", "read"), getOnePerusahaan);
@@ -138,6 +143,11 @@ router.delete(
   authMiddleware, authorize("database", "delete"),
   deleteContactPerson,
 );
+
+// Rekap daily semua perusahaan (BUG-004). Modul izinnya sendiri supaya
+// cakupannya bisa diatur dari halaman Pengaturan tanpa melebarkan izin
+// "database" ke role lain.
+router.get("/daily-activity", authMiddleware, authorize("rekap_daily", "read"), getDailyActivityRekap);
 
 router.get(
   "/perusahaan/:noInduk/daily-activity",
@@ -194,11 +204,13 @@ router.put(
 );
 router.delete("/penawaran/:id", authMiddleware, authorize("database", "delete"), deletePenawaran);
 
-router.post("/permohonan-hak-akses", authMiddleware, authorize("database", "create"), createPermohonanHakAkses);
-router.get("/permohonan-hak-akses", authMiddleware, authorize("database", "read"), getPermohonanHakAkses);
+router.post("/permohonan-hak-akses", authMiddleware, authorize("hak_akses_perusahaan", "create"), createPermohonanHakAkses);
+router.get("/permohonan-hak-akses", authMiddleware, authorize("hak_akses_perusahaan", "read"), getPermohonanHakAkses);
+// Menyetujui/menolak: hanya admin. Dulu database.update, sehingga Marketing
+// bisa menyetujui permohonan aksesnya sendiri.
 router.patch(
   "/permohonan-hak-akses/:id/status",
-  authMiddleware, authorize("database", "update"),
+  authMiddleware, authorize("hak_akses_perusahaan", "update"),
   updateStatusPermohonan,
 );
 

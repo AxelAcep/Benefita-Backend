@@ -2,7 +2,6 @@ const { PrismaClient, Prisma } = require("@prisma/client");
 const prisma = new PrismaClient();
 const AKUN = { ENV: "acc", CSR: "accCsr", TSM: "accTsm", EPM: "accEpm" };
 const wibDate = (value = new Date()) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta" }).format(value);
-const kodeAkun = (value) => String(value ?? "").trim().match(/^([a-z]{2}|-)/i)?.[1].toUpperCase() ?? null;
 
 function params(query) {
   const page = Number(query.page ?? 1), limit = Number(query.limit ?? 10), search = query.search ?? "";
@@ -15,52 +14,117 @@ function send(res, p, total, data) {
 }
 const term = (search) => `%${search.replace(/[\\%_]/g, "\\$&")}%`;
 
+/**
+ * Halaman Akun Perusahaan (BDO) dulu membaca kolom teks warisan MySQL
+ * (TabPerusahaan.acc / accCsr / accTsm / accEpm) dan mengambil dua huruf
+ * pertamanya. Akibatnya (BUG-001):
+ *
+ *   - 20.931 dari 27.394 perusahaan tampil "MA". MA itu status akun, bukan
+ *     orang — sama dengan AkunStatus di frontend dan HakAksesKaryawan.status.
+ *   - Yang tampil kode dua huruf, bukan nama pemilik.
+ *   - Fitur edit hak akses menulis ke HakAksesKaryawan, jadi perubahan lewat
+ *     aplikasi tidak pernah muncul di sini.
+ *
+ * Sekarang sumbernya HakAksesKaryawan. Pemilik ditampilkan namanya; kalau
+ * tidak ada pemilik, statusnya yang ditampilkan.
+ *
+ * Filter dibedakan tegas antara pegawai dan status ("pegawai:<id>" dan
+ * "status:MA"). Kode pegawai dan kode status bertabrakan — ada pegawai
+ * ber-userData MA (Mulyadi Afmar) — dan mencampurnya pernah memberikan
+ * puluhan ribu perusahaan kepada orang yang salah.
+ */
+const STATUS_AKUN = ["MA", "MU", "AM", "-"];
+
+/** "pegawai:<id>" | "status:<MA|MU|AM|->" | "" -> { jenis, nilai } atau null bila rusak. */
+function bacaFilterAkun(v) {
+  if (v === undefined || v === "") return { jenis: null };
+  if (typeof v !== "string") return null;
+  const m = v.match(/^(pegawai|status):(.+)$/);
+  if (!m) return null;
+  if (m[1] === "status" && !STATUS_AKUN.includes(m[2])) return null;
+  return { jenis: m[1], nilai: m[2] };
+}
+
 async function getAkunOpsi(req, res) {
   const kategori = req.query.kategori ?? "ENV";
   if (!Object.hasOwn(AKUN, kategori)) return res.status(400).json({ message: "Kategori akun tidak valid." });
   try {
-    const column = Prisma.raw(`"${AKUN[kategori]}"`);
-    const data = await prisma.$queryRaw`SELECT DISTINCT UPPER(SUBSTRING(BTRIM(${column}) FROM '^([a-zA-Z]{2}|-)')) AS kode
-      FROM "benefita"."TabPerusahaan" ORDER BY kode ASC NULLS LAST`;
-    res.json({ data: data.map((r) => r.kode).filter(Boolean) });
+    const [pemegang, status] = await Promise.all([
+      prisma.$queryRaw`SELECT DISTINCT g.id, g.nama, g."userData"
+        FROM "benefita"."HakAksesKaryawan" h JOIN "benefita"."Pegawai" g ON g.id = h."pegawaiId"
+        WHERE h."jenisAkses" = ${kategori} ORDER BY g.nama ASC`,
+      prisma.$queryRaw`SELECT DISTINCT h.status FROM "benefita"."HakAksesKaryawan" h
+        WHERE h."jenisAkses" = ${kategori} AND h.status IS NOT NULL ORDER BY h.status ASC`,
+    ]);
+    res.json({ data: [
+      ...pemegang.map((g) => ({ value: `pegawai:${g.id}`, label: g.userData ? `${g.nama} (${g.userData})` : g.nama })),
+      ...status.map((r) => ({ value: `status:${r.status}`, label: `Status ${r.status}` })),
+    ] });
   } catch (error) {
     console.error("[bdo:akun-opsi]", error.message);
-    res.status(500).json({ message: "Gagal mengambil kode akun." });
+    res.status(500).json({ message: "Gagal mengambil pilihan akun." });
   }
 }
 
 async function getAkunPerusahaan(req, res) {
-  const p = params(req.query), kategori = req.query.kategori ?? "ENV", kode = req.query.kode ?? "";
-  if (!p || !Object.hasOwn(AKUN, kategori) || typeof kode !== "string" || (kode && !/^([a-z]{2}|-)$/i.test(kode))) {
+  const p = params(req.query), kategori = req.query.kategori ?? "ENV";
+  const filter = bacaFilterAkun(req.query.akun);
+  if (!p || !Object.hasOwn(AKUN, kategori) || !filter) {
     return res.status(400).json({ message: "Filter akun perusahaan tidak valid." });
   }
   try {
-    const column = Prisma.raw(`"${AKUN[kategori]}"`);
     const q = term(p.search);
-    const where = Prisma.sql`(p."0NO_INDUK" ILIKE ${q} OR p."1COMPANY" ILIKE ${q})
-      ${kode ? Prisma.sql`AND UPPER(SUBSTRING(BTRIM(p.${column}) FROM '^([a-zA-Z]{2}|-)')) = ${kode.toUpperCase()}` : Prisma.empty}`;
+    const saringAkun = filter.jenis === "pegawai"
+      ? Prisma.sql`AND EXISTS (SELECT 1 FROM "benefita"."HakAksesKaryawan" h
+          WHERE h."perusahaanId" = p."0NO_INDUK" AND h."jenisAkses" = ${kategori} AND h."pegawaiId" = ${filter.nilai})`
+      : filter.jenis === "status"
+        ? Prisma.sql`AND EXISTS (SELECT 1 FROM "benefita"."HakAksesKaryawan" h
+            WHERE h."perusahaanId" = p."0NO_INDUK" AND h."jenisAkses" = ${kategori} AND h.status = ${filter.nilai})`
+        : Prisma.empty;
+    const where = Prisma.sql`(p."0NO_INDUK" ILIKE ${q} OR p."1COMPANY" ILIKE ${q}) ${saringAkun}`;
+
     const [totals, rows] = await prisma.$transaction([
       prisma.$queryRaw`SELECT COUNT(*)::int AS total FROM "benefita"."TabPerusahaan" p WHERE ${where}`,
       prisma.$queryRaw`SELECT p."0NO_INDUK" AS "noInduk", COALESCE(p."1COMPANY", p."0NO_INDUK") AS perusahaan,
-          p."jenisInstansi", p."alamatWaktu" AS waktu, p."bdoAction" AS action, p.acc, p."accCsr", p."accTsm", p."accEpm",
+          p."jenisInstansi", p."alamatWaktu" AS waktu, p."bdoAction" AS action,
           EXISTS (SELECT 1 FROM "benefita"."contact_person_perusahaan" c
             WHERE c."KODE_PERUSAHAAN" = p."0NO_INDUK" AND NULLIF(BTRIM(c."HP"), '') IS NOT NULL AND BTRIM(c."HP") <> '-') AS "punyaHp"
         FROM "benefita"."TabPerusahaan" p WHERE ${where}
         ORDER BY p."0NO_INDUK" ASC LIMIT ${p.limit} OFFSET ${p.offset}`,
     ], { isolationLevel: "RepeatableRead" });
-    const contacts = rows.length ? await prisma.dailyActivity.groupBy({
-      by: ["perusahaanId", "kategori"],
-      where: { perusahaanId: { in: rows.map((r) => r.noInduk) }, kategori: { in: Object.keys(AKUN) } },
-      _max: { createdAt: true },
-    }) : [];
+
+    const ids = rows.map((r) => r.noInduk);
+    const [contacts, akses] = ids.length ? await Promise.all([
+      prisma.dailyActivity.groupBy({
+        by: ["perusahaanId", "kategori"],
+        where: { perusahaanId: { in: ids }, kategori: { in: Object.keys(AKUN) } },
+        _max: { createdAt: true },
+      }),
+      prisma.hakAksesKaryawan.findMany({
+        where: { perusahaanId: { in: ids } },
+        select: { perusahaanId: true, jenisAkses: true, status: true, pegawai: { select: { nama: true } } },
+      }),
+    ]) : [[], []];
+
     const last = new Map(contacts.map((r) => [`${r.perusahaanId}:${r.kategori}`, r._max.createdAt]));
+    // perusahaan:jenis -> { nama: [...], status }
+    const pemilik = new Map();
+    for (const a of akses) {
+      const k = `${a.perusahaanId}:${a.jenisAkses}`;
+      if (!pemilik.has(k)) pemilik.set(k, { nama: [], status: null });
+      const v = pemilik.get(k);
+      if (a.pegawai?.nama) v.nama.push(a.pegawai.nama);
+      v.status ??= a.status;
+    }
+
     const today = new Date(`${wibDate()}T00:00:00Z`).getTime();
-    const data = rows.map(({ acc, accCsr, accTsm, accEpm, punyaHp, ...row }) => {
+    const data = rows.map(({ punyaHp, ...row }) => {
       const result = { ...row, hp: punyaHp ? "Ada" : null };
-      const sources = { ENV: acc, CSR: accCsr, TSM: accTsm, EPM: accEpm };
       for (const field of Object.keys(AKUN)) {
         const date = last.get(`${row.noInduk}:${field}`), suffix = field === "ENV" ? "Env" : field[0] + field.slice(1).toLowerCase();
-        result[`acc${suffix}`] = kodeAkun(sources[field]);
+        const v = pemilik.get(`${row.noInduk}:${field}`);
+        result[`acc${suffix}`] = v?.nama.length ? v.nama.sort().join(", ") : null;
+        result[`status${suffix}`] = v?.status ?? null;
         result[`diKontakTerakhir${suffix}`] = date ? new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", dateStyle: "medium" }).format(date) : null;
         result[field === "ENV" ? "enviro" : field.toLowerCase()] = date ? Math.floor((today - new Date(`${wibDate(date)}T00:00:00Z`).getTime()) / 86400000) : null;
       }

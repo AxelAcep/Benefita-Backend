@@ -78,4 +78,4 @@ const authorize = (modul, aksi) => {
   };
 };
 
-module.exports = { authorize, resetCachePermission, AKSI_VALID };
+module.exports = { authorize, ambilIzin, resetCachePermission, AKSI_VALID };

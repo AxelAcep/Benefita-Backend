@@ -2,6 +2,7 @@ const { PrismaClient } = require("@prisma/client");
 const bcrypt = require("bcrypt");
 const fs = require("fs");
 const path = require("path");
+const { normalEmail } = require("../utils/email");
 
 const prisma = new PrismaClient();
 
@@ -19,10 +20,10 @@ const createPegawai = async (req, res) => {
       departemen,
       // User fields
       phone,
-      email,
       password,
       role,
     } = req.body;
+    const email = normalEmail(req.body.email);
 
     const foto = req.files?.foto?.[0] ?? null;
     const dokumenFiles = req.files?.dokumen ?? [];
@@ -167,8 +168,9 @@ const getListPegawai = async (req, res) => {
 const updatePegawai = async (req, res) => {
   try {
     const { id } = req.params;
-    const { nama, nip, prefix, kode, jabatan, departemen, phone, email, role } =
+    const { nama, nip, prefix, kode, jabatan, departemen, phone, role } =
       req.body;
+    const email = normalEmail(req.body.email);
 
     const foto = req.files?.foto?.[0] ?? null;
     const dokumenFiles = req.files?.dokumen ?? [];

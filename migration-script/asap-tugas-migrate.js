@@ -58,6 +58,9 @@ const ALIAS = {
   SYLVA: "SL", // Sylvania Permata Sari
   "SYLVA PERMATASARI": "SL",
   "ENI ENDRIYENI": "EE", // Eni Endri Yeni
+  // Tanpa baris ini "ENI" cocok persis ke akun duplikat bernama "Eni" (sudah
+  // dihapus 8 Des 2026) dan 45 tugas Eni Endri Yeni nyasar ke sana.
+  ENI: "EE",
   WULAN: "NW", // Nuriyah Wulandari
   GEMPI: "GE", // Gempita Erlintiana
   JEANE: "JG", // Jeane Geraldine
@@ -124,11 +127,13 @@ function pencariPegawai(pegawai) {
       const mentah = teks(nilai);
       if (!mentah) return null;
 
-      const n = norm(mentah);
-      if (byNama.has(n)) return byNama.get(n);
-
+      // ALIAS dicek lebih dulu daripada nama persis. Urutan sebaliknya membuat
+      // "ENI" jatuh ke akun duplikat bernama "Eni", bukan ke Eni Endri Yeni.
       const kode = ALIAS[mentah.toUpperCase()];
       if (kode && byKode.has(kode)) return byKode.get(kode);
+
+      const n = norm(mentah);
+      if (byNama.has(n)) return byNama.get(n);
 
       // Nama depan hanya dipakai bila tidak ada pegawai lain yang
       // berbagi nama depan itu.

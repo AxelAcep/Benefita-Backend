@@ -33,6 +33,12 @@ const MODUL = [
   "peserta",
   "training",
   "pengaturan",
+  // Mengubah pemilik ENV/CSR/TSM/EPM perusahaan dan memproses permohonannya.
+  // Dipisah dari "database" karena Marketing butuh database.update untuk
+  // contact person dan daily, tapi tidak boleh assign/unassign (BUG-005).
+  "hak_akses_perusahaan",
+  // Rekap daily lintas perusahaan (tab Database -> Daily), BUG-004.
+  "rekap_daily",
 ];
 
 // Modul yang hari ini memang sudah dibatasi.
@@ -42,6 +48,24 @@ const MODUL_TERBATAS = {
   // Kalau role lain bisa mengubah matriks, dia bisa menaikkan izinnya
   // sendiri, jadi ini tidak boleh dilonggarkan lewat ceklis.
   pengaturan: ["SUPER_ADMIN"],
+  hak_akses_perusahaan: ["SUPER_ADMIN", "ADMIN"],
+};
+
+/**
+ * Modul baca-saja: role di daftar boleh read, tidak ada yang boleh menulis.
+ * Sama dengan migrasi 20261208020000_rekap_daily.
+ */
+const HANYA_BACA = {
+  rekap_daily: ["SUPER_ADMIN", "ADMIN", "DAILY_ADMIN", "MARKETING_STAFF", "MARKETING_SEMENTARA"],
+};
+
+/**
+ * Role di luar MODUL_TERBATAS yang tetap boleh sebagian aksi. Untuk
+ * hak_akses_perusahaan: semua role boleh membaca dan MENGAJUKAN permohonan
+ * (create), tapi hanya admin yang boleh mengubah langsung atau memproses.
+ */
+const IZIN_SEBAGIAN = {
+  hak_akses_perusahaan: { create: true, read: true },
 };
 
 /**
@@ -51,14 +75,19 @@ const MODUL_TERBATAS = {
 const BACA_UNTUK_SEMUA = ["training", "input"];
 
 function izinUntuk(role, modul) {
+  if (HANYA_BACA[modul]) {
+    return { create: false, read: HANYA_BACA[modul].includes(role), update: false, delete: false };
+  }
+
   const dibatasi = MODUL_TERBATAS[modul];
   const boleh = dibatasi ? dibatasi.includes(role) : true;
+  const sebagian = boleh ? {} : (IZIN_SEBAGIAN[modul] ?? {});
 
   return {
-    create: boleh,
-    read: boleh || BACA_UNTUK_SEMUA.includes(modul),
-    update: boleh,
-    delete: boleh,
+    create: boleh || Boolean(sebagian.create),
+    read: boleh || Boolean(sebagian.read) || BACA_UNTUK_SEMUA.includes(modul),
+    update: boleh || Boolean(sebagian.update),
+    delete: boleh || Boolean(sebagian.delete),
   };
 }
 

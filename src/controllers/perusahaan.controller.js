@@ -1,4 +1,5 @@
 const { PrismaClient, Prisma } = require("@prisma/client");
+const { ambilIzin } = require("../middlewares/permission.middleware");
 const prisma = new PrismaClient();
 const PRIORITAS_LETTERS = ["A", "B", "C", "D", "E"];
 
@@ -477,6 +478,15 @@ const updatePerusahaan = async (req, res) => {
         return res.status(400).json({ message: `${field} harus satu huruf A–E atau kosong.` });
       }
       if (value !== undefined) body[field] = prioritasHuruf(value);
+    }
+
+    // Nama perusahaan tidak boleh dikosongkan. Form edit instansi daerah,
+    // pemda, dan sekolah dulu memuat nama dari kolom yang kosong lalu
+    // mengirimnya sebagai company, sehingga menyimpan field lain apa pun
+    // menghapus nama (BUG-006). Ditolak di sini supaya kesalahan serupa
+    // dari jalur mana pun tidak bisa menghilangkan data.
+    if (body.company !== undefined && String(body.company ?? "").trim() === "") {
+      return res.status(400).json({ message: "Nama perusahaan/instansi tidak boleh kosong." });
     }
 
     const existing = await prisma.tabPerusahaan.findUnique({
@@ -1607,8 +1617,11 @@ const createPermohonanHakAkses = async (req, res) => {
       });
     }
 
+    // Hanya pemegang yang dihitung. Baris status tanpa pemegang (hasil
+    // migrasi, pegawaiId kosong) bukan slot terisi; menghitungnya membuat
+    // batas 4 orang efektif tinggal 3.
     const slotTerisi = await prisma.hakAksesKaryawan.count({
-      where: { perusahaanId, jenisAkses },
+      where: { perusahaanId, jenisAkses, pegawaiId: { not: null } },
     });
     if (slotTerisi >= 4) {
       return res
@@ -1637,7 +1650,7 @@ const getPermohonanHakAkses = async (req, res) => {
     const { page = 1, limit = 10, search = "" } = req.query;
     const skip = (Number(page) - 1) * Number(limit);
 
-    const where = search
+    const cari = search
       ? {
           OR: [
             {
@@ -1656,6 +1669,14 @@ const getPermohonanHakAkses = async (req, res) => {
         }
       : {};
 
+    // Pemroses (izin update) melihat semua permohonan. Selain itu hanya
+    // permohonan miliknya sendiri: semua role boleh MENGAJUKAN dan melihat
+    // status pengajuannya, tapi tidak boleh melihat pengajuan orang lain.
+    const izin = await ambilIzin(req.user?.role, "hak_akses_perusahaan");
+    const where = izin?.update
+      ? cari
+      : { AND: [cari, { pegawaiId: req.user?.pegawaiId ?? "__tanpa_pegawai__" }] };
+
     const [total, data] = await Promise.all([
       prisma.permohonanHakAkses.count({ where }),
       prisma.permohonanHakAkses.findMany({
@@ -1666,6 +1687,7 @@ const getPermohonanHakAkses = async (req, res) => {
         include: {
           perusahaan: { select: { noInduk: true, company: true } },
           pegawai: { select: { id: true, nama: true } },
+          pemroses: { select: { id: true, nama: true } },
         },
       }),
     ]);
@@ -1689,6 +1711,8 @@ const getPermohonanHakAkses = async (req, res) => {
           pegawaiAssigned: pegawaiAssigned.map((a) => a.pegawai),
           pegawaiPengaju: item.pegawai,
           tanggal: item.tanggal,
+          diprosesOleh: item.pemroses,
+          tanggalKeputusan: item.tanggalKeputusan,
           status:
             item.terima === null
               ? "pending"
@@ -1738,10 +1762,16 @@ const updateStatusPermohonan = async (req, res) => {
     const updated = await prisma.$transaction(async (tx) => {
       const result = await tx.permohonanHakAkses.update({
         where: { id },
-        data: { terima },
+        // Siapa dan kapan diambil dari token di server, bukan dari body.
+        data: {
+          terima,
+          diprosesOleh: req.user?.pegawaiId ?? null,
+          tanggalKeputusan: new Date(),
+        },
         include: {
           perusahaan: { select: { noInduk: true, company: true } },
           pegawai: { select: { id: true, nama: true } },
+          pemroses: { select: { id: true, nama: true } },
         },
       });
 
@@ -1752,6 +1782,7 @@ const updateStatusPermohonan = async (req, res) => {
             where: {
               perusahaanId: permohonan.perusahaanId,
               jenisAkses: permohonan.jenisAkses,
+              pegawaiId: { not: null },
             },
           }),
           tx.hakAksesKaryawan.findMany({
