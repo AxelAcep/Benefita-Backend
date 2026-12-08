@@ -457,6 +457,16 @@ const getOnePerusahaan = async (req, res) => {
       });
     }
 
+    // Riwayat PROPER dari tabel proper (data tahunan KLHK), terbaru dulu.
+    // Dulu tidak dikirim sama sekali, dan kartu Sertifikasi di frontend
+    // memaku daftarnya kosong — Proper tidak pernah tampil di detail
+    // perusahaan mana pun (BUG-009).
+    response.proper = await prisma.proper.findMany({
+      where: { noIndukPerusahaan: data.noInduk },
+      select: { id: true, tahun: true, peringkat: true },
+      orderBy: { tahun: "desc" },
+    });
+
     return res.json(response);
   } catch (err) {
     return res.status(500).json({ message: "server error" });
