@@ -88,6 +88,27 @@ const formatKonfirmasiResponse = (konfirmasi) => {
 // CREATE KONFIRMASI
 // ─────────────────────────────────────────────
 
+/**
+ * Biaya, diskon, dan cashback diisi AE di surat konfirmasi lalu disimpan ke
+ * PesertaTraining (biaya/diskon/cashback), sumber yang dipakai invoice, supaya
+ * harga di invoice tidak diketik ulang. Kosong = tidak diubah.
+ */
+function bacaHarga(body) {
+  const hasil = {};
+  for (const field of ["biaya", "diskon", "cashback"]) {
+    const v = body?.[field];
+    if (v === undefined || v === null || String(v).trim() === "") continue;
+    const n = Number(v);
+    if (!Number.isSafeInteger(n) || n < 0 || n > 2147483647) {
+      const e = new Error(`Nominal ${field} harus rupiah bulat, 0–2.147.483.647.`);
+      e.status = 400;
+      throw e;
+    }
+    hasil[field] = n;
+  }
+  return hasil;
+}
+
 const createKonfirmasi = async (req, res) => {
   try {
     const {
@@ -106,6 +127,9 @@ const createKonfirmasi = async (req, res) => {
     if (!pegawaiId) {
       return res.status(401).json({ message: "User tidak ditemukan." });
     }
+
+    let harga;
+    try { harga = bacaHarga(req.body); } catch (e) { return res.status(400).json({ message: e.message }); }
 
     const parsedPesertaId = parseInt(pesertaTrainingId);
     if (!pesertaTrainingId || isNaN(parsedPesertaId)) {
@@ -172,6 +196,7 @@ const createKonfirmasi = async (req, res) => {
             data: {
               konfirmasiOleh: pegawaiId,
               konTgl: created.tanggalKonfirmasi,
+              ...harga,
             },
           });
 
@@ -321,12 +346,19 @@ const updateKonfirmasi = async (req, res) => {
       noIndukInstansi,
     } = req.body;
 
+    let harga;
+    try { harga = bacaHarga(req.body); } catch (e) { return res.status(400).json({ message: e.message }); }
+
     const resolvedInstansi =
       noIndukInstansi !== undefined
         ? await resolveInstansi(noIndukInstansi)
         : {};
 
     const filePath = req.file?.path ?? existing.filePath;
+
+    if (Object.keys(harga).length) {
+      await prisma.pesertaTraining.update({ where: { id: existing.pesertaTrainingId }, data: harga });
+    }
 
     const data = await prisma.konfirmasi.update({
       where: { id: parsedId },

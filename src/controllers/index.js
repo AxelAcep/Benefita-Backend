@@ -24,6 +24,7 @@ const perusahaanDaftarControllers = require("./perusahaan-daftar.controller");
 const bdoLaporanControllers = require("./bdo-laporan.controller");
 const pesertaLaporanControllers = require("./peserta-laporan.controller");
 const dokumenPembayaranControllers = require("./dokumen-pembayaran.controller");
+const invoicePelatihanControllers = require("./invoice-pelatihan.controller");
 
 module.exports = {
   ...userControllers,
@@ -52,4 +53,5 @@ module.exports = {
   ...bdoLaporanControllers,
   ...pesertaLaporanControllers,
   ...dokumenPembayaranControllers,
+  ...invoicePelatihanControllers,
 };

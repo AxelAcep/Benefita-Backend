@@ -33,6 +33,11 @@ const {
   getRequestKeuanganById,
   approveRequestKeuangan,
   rejectRequestKeuangan,
+
+  getInvoicePelatihan,
+  getRekapPengiriman,
+  getPengiriman,
+  upsertPengiriman,
 } = require("../controllers");
 
 // Role yang boleh approve/reject request keuangan — pakai role existing
@@ -65,6 +70,12 @@ router.get("/akun", authMiddleware, authorize("accounting", "read"), getAkunList
 router.get("/akun/:id", authMiddleware, authorize("accounting", "read"), getAkunById);
 router.put("/akun/:id", authMiddleware, authorize("accounting", "update"), updateAkun);
 router.patch("/akun/:id/status", authMiddleware, authorize("accounting", "update"), toggleAkunStatus);
+
+// Invoice/kwitansi pelatihan + rekap pengiriman & bupot pajak
+router.get("/invoice-pelatihan", authMiddleware, authorize("accounting", "read"), getInvoicePelatihan);
+router.get("/rekap-pengiriman", authMiddleware, authorize("accounting", "read"), getRekapPengiriman);
+router.get("/rekap-pengiriman/:pesertaId", authMiddleware, authorize("accounting", "read"), getPengiriman);
+router.put("/rekap-pengiriman/:pesertaId", authMiddleware, authorize("accounting", "update"), upsertPengiriman);
 
 // Pengeluaran & Pemasukan
 router.post(

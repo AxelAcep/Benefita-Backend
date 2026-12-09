@@ -817,6 +817,7 @@ model PesertaTraining {
   konfirmasi Konfirmasi[]
   pesertaUji PesertaUji[]
   dokumenPembayaran DokumenPembayaran[]
+  pengirimanDokumen PengirimanDokumen?
   sertifikatPelatihan SertifikatPelatihan[]
 
   @@index([noIndukPerusahaan, noJadwal])
@@ -840,6 +841,29 @@ model DokumenPembayaran {
   updatedAt DateTime @updatedAt
   @@unique([pesertaTrainingId, jenis])
   @@map("dokumen_pembayaran")
+}
+
+model PengirimanDokumen {
+  id Int @id @default(autoincrement())
+  pesertaTrainingId Int @unique
+  pesertaTraining PesertaTraining @relation(fields: [pesertaTrainingId], references: [id])
+  berkas String?
+  ditujukan String?
+  penerima String?
+  namaPerusahaan String?
+  alamat String?
+  noTelp String?
+  dokumen String?
+  kurir String?
+  noResi String?
+  tanggalKirim DateTime? @db.Date
+  bupot Boolean @default(false)
+  tanggalBupot DateTime? @db.Date
+  catatan String?
+  diubahOlehId String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@map("pengiriman_dokumen")
 }
 
 model CounterDokumenPembayaran {
