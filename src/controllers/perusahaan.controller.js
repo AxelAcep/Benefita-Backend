@@ -22,6 +22,7 @@ const getTabPerusahaanList = async (req, res) => {
     const offset = (pageNumber - 1) * pageSize;
 
     const where = {
+      ...(req.query.milikSaya === "1" && { hakAksesKaryawan: { some: { pegawaiId: req.user?.pegawaiId ?? "__tanpa_pegawai__" } } }),
       jenisInstansi: jenisInstansi || "PERUSAHAAN",
       OR: [
         { company: { contains: search, mode: "insensitive" } },
@@ -69,6 +70,39 @@ const getTabPerusahaanList = async (req, res) => {
       success: false,
       message: "An error occurred while fetching the data.",
     });
+  }
+};
+
+const searchDatabaseSuggestions = async (req, res) => {
+  const search = req.query.search;
+  if (typeof search !== "string" || !search.trim() || search.trim().length > 100) {
+    return res.status(400).json({ success: false, message: "Kata pencarian tidak valid." });
+  }
+
+  try {
+    const term = search.trim();
+    const data = await prisma.tabPerusahaan.findMany({
+      where: {
+        jenisInstansi: { in: ["PERUSAHAAN", "RUMAH_SAKIT", "PEMDA", "INSTANSI_DAERAH", "SEKOLAH"] },
+        OR: [
+          { company: { contains: term, mode: "insensitive" } },
+          { instansi: { contains: term, mode: "insensitive" } },
+          { noInduk: { contains: term, mode: "insensitive" } },
+        ],
+      },
+      select: { noInduk: true, company: true, instansi: true, jenisInstansi: true },
+      orderBy: { noInduk: "asc" },
+      take: 15,
+    });
+
+    res.json({ success: true, data: data.map((item) => ({
+      id: item.noInduk,
+      nama: item.company || item.instansi || item.noInduk,
+      jenisInstansi: item.jenisInstansi,
+    })) });
+  } catch (error) {
+    console.error("Error searching database suggestions:", error);
+    res.status(500).json({ success: false, message: "Gagal mencari database." });
   }
 };
 
@@ -1030,6 +1064,10 @@ const getHakAksesPerusahaan = async (req, res) => {
         status: item.status,
         pegawai: item.pegawai,
       })),
+      // Jenis akses yang dipegang akun yang login, untuk tombol Lepas Hak Akses.
+      aksesSaya: [...new Set(akses
+        .filter((item) => req.user?.pegawaiId && item.pegawai?.id === req.user.pegawaiId)
+        .map((item) => item.jenisAkses))],
     };
 
     return res.status(200).json(response);
@@ -2191,6 +2229,7 @@ const getPerusahaanProperList = async (req, res) => {
       AND (p."kategoriCpn" ILIKE ${searchTerm} OR p."1COMPANY" ILIKE ${searchTerm})
       ${peringkatFilter}
       ${liniBisnisFilter}
+      ${saringMilikSaya(req)}
     `;
 
     const totalRows = await prisma.$queryRaw`
@@ -2200,7 +2239,7 @@ const getPerusahaanProperList = async (req, res) => {
     `;
     const total = Number(totalRows[0]?.count ?? 0);
 
-    const data = await prisma.$queryRaw`
+    const rowsProper = await prisma.$queryRaw`
       SELECT
         p."0NO_INDUK" AS "noInduk",
         p."1COMPANY" AS "namaPerusahaan",
@@ -2229,6 +2268,7 @@ const getPerusahaanProperList = async (req, res) => {
       ORDER BY tp."tahunTerakhir" ${sortDirection} NULLS LAST, p."1COMPANY" ASC
       LIMIT ${pageSize} OFFSET ${offset}
     `;
+    const data = await tambahKolomAkses(rowsProper);
 
     res.status(200).json({
       success: true,
@@ -2250,6 +2290,49 @@ const getPerusahaanProperList = async (req, res) => {
 };
 
 const HAK_AKSES_JENIS = ["ENV", "CSR", "TSM", "EPM"];
+
+/**
+ * Singkatan pemegang akses per perusahaan: { noInduk -> { ENV: ["SL", "EE"], ... } }.
+ * Pegawai.prefix dan kode praktis kosong di data; singkatan yang terisi ada di
+ * userData (SL, EE, ...). Urutan cadangan: prefix, userData, kode, inisial nama.
+ */
+async function singkatanAkses(noIndukList) {
+  const map = new Map();
+  if (!noIndukList.length) return map;
+  const list = await prisma.hakAksesKaryawan.findMany({
+    where: { perusahaanId: { in: noIndukList }, jenisAkses: { in: HAK_AKSES_JENIS }, pegawaiId: { not: null } },
+    select: { perusahaanId: true, jenisAkses: true, pegawai: { select: { prefix: true, userData: true, kode: true, nama: true } } },
+    orderBy: { tanggalDibuat: "asc" },
+  });
+  for (const a of list) {
+    const g = a.pegawai;
+    if (!g) continue;
+    const inisial = g.nama.split(/\s+/).filter(Boolean).slice(0, 2).map((k) => k[0]).join("").toUpperCase();
+    const kode = (g.prefix || g.userData || g.kode || inisial || "").trim();
+    if (!kode) continue;
+    if (!map.has(a.perusahaanId)) map.set(a.perusahaanId, {});
+    const entry = map.get(a.perusahaanId);
+    const daftar = entry[a.jenisAkses] ?? (entry[a.jenisAkses] = []);
+    if (!daftar.includes(kode)) daftar.push(kode);
+  }
+  return map;
+}
+
+/** Kolom env/csr/tsm/epm untuk tiap baris (null bila tidak ada pemegang). */
+async function tambahKolomAkses(rows) {
+  const map = await singkatanAkses(rows.map((r) => r.noInduk));
+  return rows.map((row) => {
+    const a = map.get(row.noInduk) ?? {};
+    return { ...row, env: a.ENV?.join(", ") ?? null, csr: a.CSR?.join(", ") ?? null, tsm: a.TSM?.join(", ") ?? null, epm: a.EPM?.join(", ") ?? null };
+  });
+}
+
+/** Filter "punya saya": perusahaan yang salah satu aksesnya dipegang pegawai yang login. */
+function saringMilikSaya(req) {
+  if (req.query.milikSaya !== "1") return Prisma.empty;
+  return Prisma.sql`AND EXISTS (SELECT 1 FROM "benefita"."HakAksesKaryawan" hm
+    WHERE hm."perusahaanId" = p."0NO_INDUK" AND hm."pegawaiId" = ${req.user?.pegawaiId ?? "__tanpa_pegawai__"})`;
+}
 
 /**
  * Daftar perusahaan yang kategoriCpn-nya mengandung "ISO" (substring, case-insensitive,
@@ -2289,6 +2372,7 @@ const getPerusahaanIsoList = async (req, res) => {
       p."kategoriCpn" ILIKE '%ISO%'
       AND (p."kategoriCpn" ILIKE ${searchTerm} OR p."1COMPANY" ILIKE ${searchTerm})
       ${liniBisnisFilter}
+      ${saringMilikSaya(req)}
     `;
 
     const totalRows = await prisma.$queryRaw`
@@ -2326,45 +2410,7 @@ const getPerusahaanIsoList = async (req, res) => {
       LIMIT ${pageSize} OFFSET ${offset}
     `;
 
-    // Ambil PIC hak akses (ENV/CSR/TSM/EPM) buat perusahaan-perusahaan di halaman ini
-    const noIndukList = rows.map((r) => r.noInduk);
-    const aksesList =
-      noIndukList.length > 0
-        ? await prisma.hakAksesKaryawan.findMany({
-            where: {
-              perusahaanId: { in: noIndukList },
-              jenisAkses: { in: HAK_AKSES_JENIS },
-            },
-            select: {
-              perusahaanId: true,
-              jenisAkses: true,
-              tanggalDibuat: true,
-              pegawai: { select: { kode: true, nama: true } },
-            },
-            orderBy: { tanggalDibuat: "desc" },
-          })
-        : [];
-
-    // Map perusahaanId -> { ENV: kode, CSR: kode, ... } — ambil PIC terbaru per jenis
-    const aksesMap = new Map();
-    for (const item of aksesList) {
-      if (!aksesMap.has(item.perusahaanId)) aksesMap.set(item.perusahaanId, {});
-      const entry = aksesMap.get(item.perusahaanId);
-      if (!entry[item.jenisAkses]) {
-        entry[item.jenisAkses] = item.pegawai?.kode ?? null;
-      }
-    }
-
-    const data = rows.map((row) => {
-      const akses = aksesMap.get(row.noInduk) ?? {};
-      return {
-        ...row,
-        env: akses.ENV ?? null,
-        csr: akses.CSR ?? null,
-        tsm: akses.TSM ?? null,
-        epm: akses.EPM ?? null,
-      };
-    });
+    const data = await tambahKolomAkses(rows);
 
     res.status(200).json({
       success: true,
@@ -2841,6 +2887,7 @@ const getPerusahaanCustomerList = async (req, res) => {
 
 module.exports = {
   getTabPerusahaanList,
+  searchDatabaseSuggestions,
   createTabPerusahaan,
   getOnePerusahaan,
   getPerusahaanTbkList,
@@ -2879,6 +2926,48 @@ module.exports = {
 };
 
 // Taruh ini di bagian atas file controller lo
+/**
+ * Lepas hak akses milik sendiri pada satu perusahaan. Tanpa persetujuan:
+ * hanya menghapus baris HakAksesKaryawan pegawai yang login untuk jenis
+ * yang dipilih. Dicatat di riwayat perubahan seperti edit hak akses.
+ */
+const lepasHakAksesSaya = async (req, res) => {
+  try {
+    const { noInduk, jenisAkses } = req.params;
+    if (!["ENV", "CSR", "TSM", "EPM"].includes(jenisAkses)) {
+      return res.status(400).json({ message: "Jenis akses tidak valid." });
+    }
+    const pegawaiId = req.user?.pegawaiId;
+    if (!pegawaiId) return res.status(400).json({ message: "Akun belum terhubung ke pegawai." });
+
+    const userName = await getEditorName(req);
+    const hasil = await prisma.$transaction(async (tx) => {
+      const sebelum = await tx.hakAksesKaryawan.findMany({
+        where: { perusahaanId: noInduk, jenisAkses },
+        include: { pegawai: { select: { id: true, nama: true } } },
+      });
+      if (!sebelum.some((a) => a.pegawaiId === pegawaiId)) return null;
+      await tx.hakAksesKaryawan.deleteMany({ where: { perusahaanId: noInduk, jenisAkses, pegawaiId } });
+      const nama = (list) => list.map((a) => a.pegawai?.nama).filter(Boolean).sort().join(", ") || "KOSONG";
+      await tx.logPerubahanPerusahaan.create({
+        data: {
+          perusahaanId: noInduk,
+          field: `AKSES_${jenisAkses}`,
+          dataLama: nama(sebelum),
+          dataBaru: nama(sebelum.filter((a) => a.pegawaiId !== pegawaiId)),
+          diubahOleh: userName,
+        },
+      });
+      return true;
+    });
+    if (!hasil) return res.status(404).json({ message: `Anda tidak memegang akses ${jenisAkses} di perusahaan ini.` });
+    return res.json({ message: `Hak akses ${jenisAkses} berhasil dilepas.` });
+  } catch (err) {
+    console.error("[lepasHakAksesSaya]", err);
+    return res.status(500).json({ message: "Gagal melepas hak akses." });
+  }
+};
+
 const getEditorName = async (req) => {
   try {
     const userId = req.user?.userId;
@@ -2914,3 +3003,5 @@ const ALL_PERINGKAT = [
   "DITANGGUHKAN",
   "MERAH_MUDA",
 ];
+
+module.exports.lepasHakAksesSaya = lepasHakAksesSaya;

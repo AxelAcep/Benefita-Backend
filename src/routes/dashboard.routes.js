@@ -4,6 +4,7 @@ const {
   getMarketingActivity,
   getKehadiran,
   getJadwalFix,
+  getFlyerJadwal,
   getKalenderTraining,
 } = require("../controllers");
 const { authenticate } = require("../middlewares/auth.middleware");
@@ -13,6 +14,7 @@ const { authMiddleware } = require("../middlewares/auth.middleware");
 router.get("/marketing-activity", authMiddleware, authorize("dashboard", "read"), getMarketingActivity);
 router.get("/kehadiran", authMiddleware, authorize("dashboard", "read"), getKehadiran);
 router.get("/jadwal-fix", authMiddleware, authorize("dashboard", "read"), getJadwalFix);
+router.get("/flyer-jadwal", authMiddleware, authorize("dashboard", "read"), getFlyerJadwal);
 router.get("/kalender-training", authMiddleware, authorize("dashboard", "read"), getKalenderTraining);
 
 module.exports = router;

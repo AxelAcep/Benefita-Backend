@@ -4,8 +4,8 @@ const AKUN = { ENV: "acc", CSR: "accCsr", TSM: "accTsm", EPM: "accEpm" };
 const wibDate = (value = new Date()) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta" }).format(value);
 
 function params(query) {
-  const page = Number(query.page ?? 1), limit = Number(query.limit ?? 10), search = query.search ?? "";
-  if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(limit) || limit < 1 || limit > 100 ||
+  const page = Number(query.page ?? 1), limit = Number(query.limit ?? 200), search = query.search ?? "";
+  if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(limit) || limit < 1 || limit > 1000 ||
       !Number.isSafeInteger((page - 1) * limit) || typeof search !== "string") return null;
   return { page, limit, offset: (page - 1) * limit, search: search.trim() };
 }
@@ -34,6 +34,7 @@ const term = (search) => `%${search.replace(/[\\%_]/g, "\\$&")}%`;
  * puluhan ribu perusahaan kepada orang yang salah.
  */
 const STATUS_AKUN = ["MA", "MU", "AM", "-"];
+const JENIS_INSTANSI = ["PERUSAHAAN", "RUMAH_SAKIT", "PEMDA", "INSTANSI_DAERAH", "SEKOLAH"];
 
 /** "pegawai:<id>" | "status:<MA|MU|AM|->" | "" -> { jenis, nilai } atau null bila rusak. */
 function bacaFilterAkun(v) {
@@ -69,7 +70,9 @@ async function getAkunOpsi(req, res) {
 async function getAkunPerusahaan(req, res) {
   const p = params(req.query), kategori = req.query.kategori ?? "ENV";
   const filter = bacaFilterAkun(req.query.akun);
-  if (!p || !Object.hasOwn(AKUN, kategori) || !filter) {
+  const jenisInstansi = req.query.jenisInstansi ?? "";
+  if (!p || !Object.hasOwn(AKUN, kategori) || !filter ||
+      (jenisInstansi !== "" && !JENIS_INSTANSI.includes(jenisInstansi))) {
     return res.status(400).json({ message: "Filter akun perusahaan tidak valid." });
   }
   try {
@@ -81,7 +84,8 @@ async function getAkunPerusahaan(req, res) {
         ? Prisma.sql`AND EXISTS (SELECT 1 FROM "benefita"."HakAksesKaryawan" h
             WHERE h."perusahaanId" = p."0NO_INDUK" AND h."jenisAkses" = ${kategori} AND h.status = ${filter.nilai})`
         : Prisma.empty;
-    const where = Prisma.sql`(p."0NO_INDUK" ILIKE ${q} OR p."1COMPANY" ILIKE ${q}) ${saringAkun}`;
+    const saringJenis = jenisInstansi ? Prisma.sql`AND p."jenisInstansi" = ${jenisInstansi}` : Prisma.empty;
+    const where = Prisma.sql`(p."0NO_INDUK" ILIKE ${q} OR p."1COMPANY" ILIKE ${q}) ${saringAkun} ${saringJenis}`;
 
     const [totals, rows] = await prisma.$transaction([
       prisma.$queryRaw`SELECT COUNT(*)::int AS total FROM "benefita"."TabPerusahaan" p WHERE ${where}`,
@@ -89,8 +93,12 @@ async function getAkunPerusahaan(req, res) {
           p."jenisInstansi", p."alamatWaktu" AS waktu, p."bdoAction" AS action,
           EXISTS (SELECT 1 FROM "benefita"."contact_person_perusahaan" c
             WHERE c."KODE_PERUSAHAAN" = p."0NO_INDUK" AND NULLIF(BTRIM(c."HP"), '') IS NOT NULL AND BTRIM(c."HP") <> '-') AS "punyaHp"
-        FROM "benefita"."TabPerusahaan" p WHERE ${where}
-        ORDER BY p."0NO_INDUK" ASC LIMIT ${p.limit} OFFSET ${p.offset}`,
+        FROM "benefita"."TabPerusahaan" p
+        -- Urut kontak terakhir kategori terpilih: terbaru dulu, belum pernah dikontak di akhir.
+        LEFT JOIN (SELECT d."PERUSAHAAN_ID", MAX(d.created_at) AS terakhir FROM "benefita"."daily_activity" d
+          WHERE d."KATEGORI" = ${kategori} GROUP BY d."PERUSAHAAN_ID") k ON k."PERUSAHAAN_ID" = p."0NO_INDUK"
+        WHERE ${where}
+        ORDER BY k.terakhir DESC NULLS LAST, p."0NO_INDUK" ASC LIMIT ${p.limit} OFFSET ${p.offset}`,
     ], { isolationLevel: "RepeatableRead" });
 
     const ids = rows.map((r) => r.noInduk);

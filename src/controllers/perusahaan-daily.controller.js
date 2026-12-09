@@ -1,13 +1,13 @@
 const { PrismaClient } = require('@prisma/client');
 const prisma = new PrismaClient();
-const include = { pegawai: { select: { id: true, nama: true, jabatan: true } } };
+const include = { pegawai: { select: { id: true, nama: true, jabatan: true, userData: true } } };
 const bad = (res, message) => res.status(400).json({ message });
 const todayWib = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 
 async function getDailyActivityList(req, res) {
   try {
     const page = Number(req.query.page ?? 1), limit = Number(req.query.limit ?? 10);
-    if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(limit) || limit < 1 || limit > 100 || !Number.isSafeInteger((page-1)*limit) || (req.query.search !== undefined && typeof req.query.search !== 'string')) return bad(res, 'Parameter pencarian atau halaman tidak valid.');
+    if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(limit) || limit < 1 || limit > 1000 || !Number.isSafeInteger((page-1)*limit) || (req.query.search !== undefined && typeof req.query.search !== 'string')) return bad(res, 'Parameter pencarian atau halaman tidak valid.');
     const perusahaanId = req.params.noInduk;
     if (!await prisma.tabPerusahaan.findUnique({ where: { noInduk: perusahaanId }, select: { noInduk: true } })) return res.status(404).json({ message: 'Perusahaan tidak ditemukan.' });
     const search = (req.query.search || '').trim();
@@ -95,10 +95,10 @@ async function deleteDailyActivity(req, res) {
  *
  * Query: page, limit, search, tanggal (yyyy-mm-dd, WIB, opsional).
  */
-async function getDailyActivityRekap(req, res) {
+async function getDailyActivityRekap(req, res, pegawaiId) {
   try {
     const page = Number(req.query.page ?? 1), limit = Number(req.query.limit ?? 10);
-    if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(limit) || limit < 1 || limit > 100 || !Number.isSafeInteger((page-1)*limit) || (req.query.search !== undefined && typeof req.query.search !== 'string')) return bad(res, 'Parameter pencarian atau halaman tidak valid.');
+    if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(limit) || limit < 1 || limit > 1000 || !Number.isSafeInteger((page-1)*limit) || (req.query.search !== undefined && typeof req.query.search !== 'string')) return bad(res, 'Parameter pencarian atau halaman tidak valid.');
     const tanggal = req.query.tanggal;
     if (tanggal !== undefined && tanggal !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) return bad(res, 'Format tanggal harus yyyy-mm-dd.');
 
@@ -114,6 +114,7 @@ async function getDailyActivityRekap(req, res) {
       if (Number.isNaN(mulai.getTime())) return bad(res, 'Tanggal tidak valid.');
       saring.push({ createdAt: { gte: mulai, lt: new Date(mulai.getTime() + 86400000) } });
     }
+    if (typeof pegawaiId === 'string') saring.push({ pegawaiId });
     const where = saring.length ? { AND: saring } : {};
 
     const [data, total] = await prisma.$transaction([
@@ -128,4 +129,16 @@ async function getDailyActivityRekap(req, res) {
   } catch (error) { console.error('[daily:rekap]', error); return res.status(500).json({ message: 'Gagal mengambil rekap daily.' }); }
 }
 
-module.exports = { getDailyActivityList, getDailyActivityRekap, getOneDailyActivity, createDailyActivity, updateDailyActivity, deleteDailyActivity };
+/**
+ * Daily pribadi: rekap yang sama, dikunci ke pegawai milik akun yang login.
+ * Tidak butuh izin rekap_daily karena hanya membaca data sendiri.
+ */
+async function getDailyActivitySaya(req, res) {
+  try {
+    const user = await prisma.user.findUnique({ where: { id: req.user.userId }, select: { pegawaiId: true } });
+    if (!user?.pegawaiId) return bad(res, 'Akun belum terhubung ke pegawai.');
+    return getDailyActivityRekap(req, res, user.pegawaiId);
+  } catch (error) { console.error('[daily:saya]', error); return res.status(500).json({ message: 'Gagal mengambil daily pribadi.' }); }
+}
+
+module.exports = { getDailyActivityList, getDailyActivityRekap, getDailyActivitySaya, getOneDailyActivity, createDailyActivity, updateDailyActivity, deleteDailyActivity };

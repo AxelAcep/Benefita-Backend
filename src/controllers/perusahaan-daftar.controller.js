@@ -3,9 +3,9 @@ const prisma = new PrismaClient();
 
 function listParams(query) {
   const page = Number(query.page ?? 1);
-  const limit = Number(query.limit ?? 10);
+  const limit = Number(query.limit ?? 200);
   const search = query.search ?? "";
-  if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(limit) || limit < 1 || limit > 100 ||
+  if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(limit) || limit < 1 || limit > 1000 ||
       !Number.isSafeInteger((page - 1) * limit) || typeof search !== "string") return null;
   return { page, limit, offset: (page - 1) * limit, search: search.trim() };
 }

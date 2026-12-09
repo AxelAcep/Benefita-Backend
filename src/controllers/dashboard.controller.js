@@ -221,6 +221,16 @@ const getKehadiran = async (req, res) => {
   }
 };
 
+// Gunakan komponen UTC dari tanggal yang sudah digeser ke jam kalender WIB.
+const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
+function wibCalendarDate(value) {
+  return new Date(new Date(value).getTime() + WIB_OFFSET_MS);
+}
+
+function startOfWibMonth(year, monthIndex) {
+  return new Date(Date.UTC(year, monthIndex, 1) - WIB_OFFSET_MS);
+}
+
 const getJadwalFix = async (req, res) => {
   try {
     const { quarter } = req.query; // "Q1" | "Q2" | "Q3" | "Q4"
@@ -233,24 +243,14 @@ const getJadwalFix = async (req, res) => {
     };
 
     const months = quarterMonths[quarter] ?? quarterMonths["Q1"];
-    const year = new Date().getFullYear();
-
-    // Ambil semua jadwal TERKONFIRMASI di quarter ini
-    const startDate = new Date(year, months[0] - 1, 1);
-    const endDate = new Date(
-      year,
-      months[months.length - 1],
-      0,
-      23,
-      59,
-      59,
-      999,
-    );
+    const year = wibCalendarDate(Date.now()).getUTCFullYear();
+    const startDate = startOfWibMonth(year, months[0] - 1);
+    const endDate = startOfWibMonth(year, months[2]);
 
     const jadwalList = await prisma.jadwalTraining.findMany({
       where: {
         status: "TERKONFIRMASI",
-        tglMulai: { gte: startDate, lte: endDate },
+        tglMulai: { gte: startDate, lt: endDate },
       },
       select: { tglMulai: true },
     });
@@ -273,29 +273,16 @@ const getJadwalFix = async (req, res) => {
     ];
 
     const data = months.map((m) => {
-      // Isi 28 slot (4 minggu x 7 hari), null kalau tanggal > hari terakhir bulan
-      const daysInMonth = new Date(year, m, 0).getDate();
-      const values = Array.from({ length: 28 }, (_, i) => {
-        const tanggal = i + 1;
-        if (tanggal > daysInMonth) return null;
-
-        // Hitung jadwal yang tglMulai = tanggal ini
-        const count = jadwalList.filter((j) => {
-          const d = new Date(j.tglMulai);
-          return (
-            d.getFullYear() === year &&
-            d.getMonth() + 1 === m &&
-            d.getDate() === tanggal
-          );
-        }).length;
-
-        return count;
-      });
-
-      const totalFix = jadwalList.filter((j) => {
-        const d = new Date(j.tglMulai);
-        return d.getFullYear() === year && d.getMonth() + 1 === m;
-      }).length;
+      const daysInMonth = new Date(Date.UTC(year, m, 0)).getUTCDate();
+      const values = Array.from({ length: 31 }, (_, i) => i < daysInMonth ? 0 : null);
+      let totalFix = 0;
+      for (const jadwal of jadwalList) {
+        const start = wibCalendarDate(jadwal.tglMulai);
+        if (start.getUTCMonth() + 1 === m) {
+          values[start.getUTCDate() - 1]++;
+          totalFix++;
+        }
+      }
 
       return {
         bulan: monthNames[m],
@@ -315,16 +302,16 @@ const getKalenderTraining = async (req, res) => {
   try {
     const { bulan, tahun, search } = req.query;
 
-    const now = new Date();
-    const targetMonth = bulan ? parseInt(bulan) : now.getMonth() + 1;
-    const targetYear = tahun ? parseInt(tahun) : now.getFullYear();
+    const now = wibCalendarDate(Date.now());
+    const targetMonth = bulan ? parseInt(bulan) : now.getUTCMonth() + 1;
+    const targetYear = tahun ? parseInt(tahun) : now.getUTCFullYear();
 
-    const startDate = new Date(targetYear, targetMonth - 1, 1);
-    const endDate = new Date(targetYear, targetMonth, 0, 23, 59, 59, 999);
+    const startDate = startOfWibMonth(targetYear, targetMonth - 1);
+    const endDate = startOfWibMonth(targetYear, targetMonth);
 
     const jadwalList = await prisma.jadwalTraining.findMany({
       where: {
-        tglMulai: { gte: startDate, lte: endDate },
+        tglMulai: { gte: startDate, lt: endDate },
         ...(search && {
           OR: [
             { judulLengkap: { contains: search, mode: "insensitive" } },
@@ -360,18 +347,19 @@ const getKalenderTraining = async (req, res) => {
       const days = [];
 
       if (j.tglMulai && j.tglSelesai) {
-        const cur = new Date(j.tglMulai);
-        const end = new Date(j.tglSelesai);
+        const cur = wibCalendarDate(j.tglMulai);
+        const end = wibCalendarDate(j.tglSelesai);
+        cur.setUTCHours(0, 0, 0, 0);
         while (cur <= end) {
-          const dayKey = dayKeys[cur.getDay()];
+          const dayKey = dayKeys[cur.getUTCDay()];
           days.push({
             day: dayKey,
-            tanggal: cur.getDate(), // angka tanggal (1-31), buat ditampilin di kalender
+            tanggal: cur.getUTCDate(), // angka tanggal (1-31), buat ditampilin di kalender
             code: j.kodePelatihan,
             category: mapKategori(j.kodePelatihan),
             tipe: j.judulTraining.tipe,
           });
-          cur.setDate(cur.getDate() + 1);
+          cur.setUTCDate(cur.getUTCDate() + 1);
         }
       }
 
@@ -426,7 +414,71 @@ function mapKategori(kode = "") {
   return "WM";
 }
 
+/**
+ * Data flyer "Jadwal Training": sumbernya sama dengan kalender bulanan
+ * (semua jadwal kecuali BATAL), dari hari ini (WIB) sampai akhir bulan depan.
+ * Tanggal uji = sehari setelah tglSelesai, hanya untuk judul bersertifikasi
+ * (biayaSertifikasi > 0) — pola yang dipakai flyer selama ini.
+ * Ikut dikirim nama/prefix dan nomor HP akun yang login untuk pil kontak.
+ */
+const getFlyerJadwal = async (req, res) => {
+  try {
+    const now = wibCalendarDate(Date.now());
+    const dari = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - WIB_OFFSET_MS);
+    const sampai = startOfWibMonth(now.getUTCFullYear(), now.getUTCMonth() + 2);
+
+    const [jadwalList, user] = await Promise.all([
+      prisma.jadwalTraining.findMany({
+        where: { tglMulai: { gte: dari, lt: sampai }, NOT: { status: "BATAL" } },
+        select: {
+          noJadwal: true, kodePelatihan: true, judulLengkap: true, tglMulai: true, tglSelesai: true,
+          metode: true, kota: true, jenisTraining: true,
+          judulTraining: { select: { biayaSertifikasi: true } },
+        },
+        orderBy: [{ tglMulai: "asc" }, { kodePelatihan: "asc" }],
+      }),
+      prisma.user.findUnique({
+        where: { id: req.user.userId },
+        select: { phone: true, pegawai: { select: { nama: true, prefix: true } } },
+      }),
+    ]);
+
+    const tanggalWib = (d) => {
+      const w = wibCalendarDate(d);
+      return `${w.getUTCFullYear()}-${String(w.getUTCMonth() + 1).padStart(2, "0")}-${String(w.getUTCDate()).padStart(2, "0")}`;
+    };
+
+    const data = jadwalList.map((j) => {
+      let tglUji = null;
+      if (j.tglSelesai && (j.judulTraining?.biayaSertifikasi ?? 0) > 0) {
+        tglUji = tanggalWib(new Date(j.tglSelesai.getTime() + 86400000));
+      }
+      return {
+        noJadwal: j.noJadwal,
+        kode: j.kodePelatihan,
+        judul: j.judulLengkap.replace(/\s+/g, " ").trim(),
+        tglMulai: tanggalWib(j.tglMulai),
+        tglSelesai: j.tglSelesai ? tanggalWib(j.tglSelesai) : null,
+        tglUji,
+        metode: j.metode,
+        kota: j.kota,
+        jenis: j.jenisTraining,
+      };
+    });
+
+    res.json({
+      data,
+      periode: { dari: tanggalWib(dari), sampai: tanggalWib(new Date(sampai.getTime() - 86400000)) },
+      kontak: { nama: user?.pegawai?.prefix || user?.pegawai?.nama || "", phone: user?.phone ?? "" },
+    });
+  } catch (err) {
+    console.error("[dashboard:flyer]", err);
+    res.status(500).json({ message: "Gagal mengambil data flyer." });
+  }
+};
+
 module.exports = {
+  getFlyerJadwal,
   getMarketingActivity,
   getKehadiran,
   getJadwalFix,

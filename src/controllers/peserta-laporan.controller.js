@@ -20,11 +20,11 @@ async function getPesertaOpsi(req, res) {
 
 async function getPesertaLaporan(req, res) {
   const { mode } = req.params;
-  const page = Number(req.query.page ?? 1), limit = Number(req.query.limit ?? 10);
+  const page = Number(req.query.page ?? 1), limit = Number(req.query.limit ?? 200);
   const search = req.query.search ?? "", kode = req.query.kode ?? "", bulan = req.query.bulan ?? "";
   const tahun = req.query.tahun ? Number(req.query.tahun) : null;
   if (!MODES.includes(mode)) return res.status(404).json({ message: "Daftar peserta tidak ditemukan." });
-  if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(limit) || limit < 1 || limit > 100 ||
+  if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(limit) || limit < 1 || limit > 1000 ||
       !Number.isSafeInteger((page - 1) * limit) || typeof search !== "string" || typeof kode !== "string" || kode.length > 100 ||
       (tahun !== null && (!Number.isSafeInteger(tahun) || tahun < 1900 || tahun > 2200)) ||
       typeof bulan !== "string" || (bulan && !/^\d{4}-(0[1-9]|1[0-2])$/.test(bulan))) {

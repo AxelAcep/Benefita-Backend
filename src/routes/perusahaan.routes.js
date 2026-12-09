@@ -2,10 +2,13 @@ const express = require("express");
 const router = express.Router();
 const {
   getTabPerusahaanList,
+  searchDatabaseSuggestions,
   createTabPerusahaan,
   updatePerusahaan,
   getOnePerusahaan,
   getPesertaLengkapPerusahaan,
+  getPesertaLengkapDetail,
+  lepasHakAksesSaya,
   getContactPersonList,
   createContactPerson,
   updateContactPerson,
@@ -13,6 +16,7 @@ const {
   getOneContactPerson,
   getDailyActivityList,
   getDailyActivityRekap,
+  getDailyActivitySaya,
   getOneDailyActivity,
   createDailyActivity,
   updateDailyActivity,
@@ -50,7 +54,7 @@ const {
   getPerusahaanKebutuhanTraining,
   getPerusahaanKodeTraining,
 } = require("../controllers");
-const { authMiddleware } = require("../middlewares/auth.middleware");
+const { authMiddleware, authorizeRole } = require("../middlewares/auth.middleware");
 const { authorize } = require("../middlewares/permission.middleware");
 const { upload } = require("../middlewares/upload.middleware");
 
@@ -62,6 +66,7 @@ router.get("/perusahaan-kebutuhan-training/kode", authMiddleware, authorize("per
 router.get("/perusahaan-kebutuhan-training", authMiddleware, authorize("perusahaan", "read"), getPerusahaanKebutuhanTraining);
 
 // Route tanpa parameter
+router.get("/perusahaan/suggestions", authMiddleware, authorize("database", "read"), searchDatabaseSuggestions);
 router.get("/perusahaan", authMiddleware, authorize("database", "read"), getTabPerusahaanList);
 router.post("/perusahaan", authMiddleware, authorize("database", "create"), createTabPerusahaan);
 
@@ -110,13 +115,18 @@ router.get(
 // Dulu cukup database.update, yang juga dipegang Marketing karena dipakai
 // untuk contact person dan daily. Role lain mengajukan lewat
 // /permohonan-hak-akses dan menunggu persetujuan.
-router.put("/perusahaan/hak-akses", authMiddleware, authorize("hak_akses_perusahaan", "update"), editHakAksesPerusahaan);
+// Edit langsung hak akses: mutlak ADMIN/SUPER_ADMIN, sengaja tidak mengikuti
+// matriks izin. Role lain memakai Request Posisi atau Lepas Hak Akses.
+router.put("/perusahaan/hak-akses", authMiddleware, authorizeRole("SUPER_ADMIN", "ADMIN"), editHakAksesPerusahaan);
+// Lepas hak akses milik sendiri, tanpa persetujuan.
+router.delete("/perusahaan/:noInduk/hak-akses/saya/:jenisAkses", authMiddleware, authorize("hak_akses_perusahaan", "read"), lepasHakAksesSaya);
 
 // Route dengan parameter dinamis
 router.get("/perusahaan/:noInduk", authMiddleware, authorize("database", "read"), getOnePerusahaan);
 router.put("/perusahaan/:noInduk", authMiddleware, authorize("database", "update"), updatePerusahaan);
 
 router.get("/perusahaan/:noInduk/peserta-lengkap", authMiddleware, authorize("database", "read"), getPesertaLengkapPerusahaan);
+router.get("/perusahaan/:noInduk/peserta-lengkap/:id", authMiddleware, authorize("database", "read"), getPesertaLengkapDetail);
 
 router.get(
   "/perusahaan/:noInduk/contact-person",
@@ -148,6 +158,8 @@ router.delete(
 // cakupannya bisa diatur dari halaman Pengaturan tanpa melebarkan izin
 // "database" ke role lain.
 router.get("/daily-activity", authMiddleware, authorize("rekap_daily", "read"), getDailyActivityRekap);
+// Daily pribadi: siapa pun yang login, hanya data pegawainya sendiri.
+router.get("/daily-activity/saya", authMiddleware, getDailyActivitySaya);
 
 router.get(
   "/perusahaan/:noInduk/daily-activity",

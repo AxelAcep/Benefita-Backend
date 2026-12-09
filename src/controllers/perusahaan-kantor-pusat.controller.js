@@ -7,7 +7,7 @@ async function getPerusahaanKantorPusatList(req, res) {
     const limit = Number(req.query.limit ?? 10);
     const search = req.query.search ?? "";
     const filter = req.query.filter ?? "customer";
-    if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(limit) || limit < 1 || limit > 100 ||
+    if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(limit) || limit < 1 || limit > 1000 ||
         !Number.isSafeInteger((page - 1) * limit) || typeof search !== "string" || !["semua", "customer"].includes(filter)) {
       return res.status(400).json({ message: "Parameter daftar kantor pusat tidak valid." });
     }

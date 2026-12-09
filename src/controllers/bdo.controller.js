@@ -57,7 +57,7 @@ const ASAP_RELASI = {
 const getAsap = async (req, res) => {
   try {
     const page = angka(req.query.page, 1);
-    const limit = Math.min(angka(req.query.limit, 10), 100);
+    const limit = Math.min(angka(req.query.limit, 200), 1000);
     const search = String(req.query.search ?? "").trim();
     const kategori = String(req.query.kategori ?? "").trim().toUpperCase();
     const status = String(req.query.status ?? "").trim().toLowerCase();
@@ -218,7 +218,7 @@ const TUGAS_RELASI = {
 const getTugas = async (req, res) => {
   try {
     const page = angka(req.query.page, 1);
-    const limit = Math.min(angka(req.query.limit, 10), 100);
+    const limit = Math.min(angka(req.query.limit, 200), 1000);
     const search = String(req.query.search ?? "").trim();
     const status = String(req.query.status ?? "").trim().toLowerCase();
 
