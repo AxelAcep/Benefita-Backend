@@ -33,7 +33,7 @@ const getPesertaTraining = async (req, res) => {
         batch: true,
         trainer: true,
         judulTraining: {
-          select: { biayaOnline: true, biayaOffline: true, biayaSertifikasi: true },
+          select: { biayaOnline: true, biayaOffline: true, biayaSertifikasi: true, brosur: true },
         },
         peserta: {
           where: { status: "FIX" },
@@ -88,42 +88,52 @@ const getPesertaTraining = async (req, res) => {
       ],
     };
 
-    const [total, peserta] = await Promise.all([
-      prisma.pesertaTraining.count({ where }),
-      prisma.pesertaTraining.findMany({
-        where,
-        skip,
-        take: limitNum,
-        orderBy: { tglInput: "desc" },
-        select: {
-          id: true,
-          nama: true,
-          noHp: true,
-          perusahaan: { select: { noInduk: true, company: true, jenisInstansi: true } },
-          accExecutive: true,
-          ownEnv: true,
-          status: true,
-          ujian: true,
-          konfirmasiOleh: true,
-          konTgl: true,
-          statusFinal: true,
-          finalTgl: true,
-          hargaTotal: true,
-          diskon: true,
-          ppn: true,
-          bayar: true,
-          cashback: true,
-          infoPembayaran: true,
-          catatan: true,
-          tglInput: true,
-          tglUpdate: true,
-          pegawaiInput: { select: { id: true, nama: true } },
-          pegawaiUpdate: { select: { id: true, nama: true } },
-          pegawaiKonfirmasi: { select: { id: true, nama: true } },
-          pegawaiFinal: { select: { id: true, nama: true } },
-        },
-      }),
-    ]);
+    // Urutkan sebelum paginasi; ambil hanya ID dan status untuk menentukan halaman.
+    const urutanStatus = { FIX: 0, TENTATIF: 1, CANCEL: 2, BATAL: 2 };
+    const kandidat = await prisma.pesertaTraining.findMany({
+      where,
+      select: { id: true, status: true },
+      orderBy: [{ tglInput: "desc" }, { id: "desc" }],
+    });
+    kandidat.sort((a, b) =>
+      (urutanStatus[a.status?.trim().toUpperCase()] ?? 3) -
+      (urutanStatus[b.status?.trim().toUpperCase()] ?? 3),
+    );
+    const total = kandidat.length;
+    const halaman = kandidat.slice(skip, skip + limitNum);
+    const posisi = new Map(halaman.map((row, index) => [row.id, index]));
+    const peserta = await prisma.pesertaTraining.findMany({
+      where: { ...where, id: { in: halaman.map((row) => row.id) } },
+      select: {
+        id: true,
+        nama: true,
+        noHp: true,
+        perusahaan: { select: { noInduk: true, company: true, jenisInstansi: true } },
+        accExecutive: true,
+        ownEnv: true,
+        metode: true,
+        status: true,
+        ujian: true,
+        konfirmasiOleh: true,
+        konTgl: true,
+        statusFinal: true,
+        finalTgl: true,
+        hargaTotal: true,
+        diskon: true,
+        ppn: true,
+        bayar: true,
+        cashback: true,
+        infoPembayaran: true,
+        catatan: true,
+        tglInput: true,
+        tglUpdate: true,
+        pegawaiInput: { select: { id: true, nama: true } },
+        pegawaiUpdate: { select: { id: true, nama: true } },
+        pegawaiKonfirmasi: { select: { id: true, nama: true } },
+        pegawaiFinal: { select: { id: true, nama: true } },
+      },
+    });
+    peserta.sort((a, b) => posisi.get(a.id) - posisi.get(b.id));
 
     // hitung sisa per peserta
     const pesertaWithSisa = peserta.map((p) => ({
@@ -150,6 +160,7 @@ const getPesertaTraining = async (req, res) => {
         biayaOnline: jadwal.judulTraining.biayaOnline,
         biayaOffline: jadwal.judulTraining.biayaOffline,
         biayaSertifikasi: jadwal.judulTraining.biayaSertifikasi,
+        brosur: jadwal.judulTraining.brosur,
         pesertaFixOffline,
         pesertaFixOnline,
       },

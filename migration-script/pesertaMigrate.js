@@ -150,7 +150,7 @@ async function main() {
         nama: row.PesNama || "",
         jabatan: row.PesJabatan || null,
         alamat: row.PesAlamat || null,
-        noTelp: row.PesNoTelepon || null,
+        noTelp: row.PesNoTelpon || null,
         noFax: row.PesNoFax || null,
         email: row.PesKonEmail || null,
         alamatPengirimanSertifikat: row.PesKirimSertifikat || null,
@@ -163,8 +163,8 @@ async function main() {
         fileBuktiPembayaran: null,
         noUrut: row.PesNoUrut || null,
         tglMulai: safeDate(row.PesTglMulai),
-        tempatLahir: row.PesTempat_lahir || null,
-        tanggalLahir: safeDate(row.PesTanggal_lahir),
+        tempatLahir: row.Pestempat_lahir || null,
+        tanggalLahir: safeDate(row.Pestanggal_lahir),
         jenisKelamin: row.Pesjenis_kelamin || null,
         bidang: row.PesBidang || null,
         noCust: row.PesNoCust || null,
@@ -179,7 +179,7 @@ async function main() {
         partisipan: row.PesPrtisipan || null,
         biaya: safeInt(row.PesBiaya),
         periode: row.PesPeriode || null,
-        noRegUji: row.no_Reg_Uji || null,
+        noRegUji: row.no_Reg_Uji1 || null,
         idDok: row.ID_dok || null,
         noJadOld: row.Nojad || null,
         idPesPel: row.IDpespel || null,
@@ -206,7 +206,11 @@ async function main() {
         noKwitansi: row.Peskwitansi || null,
         inputOleh: resolvePegawaiId(row.PesInputBy),
         updateOleh: resolvePegawaiIdNullable(row.PesUpdBy),
-        konfirmasiOleh: resolvePegawaiIdNullable(row.PesAccRep),
+        // Pengonfirmasi = PesKonOleh (nama/kode user lama, mis. "SYLVA", "SL"),
+        // bukan PesAccRep (AE). Teks "NULL" di dump = kosong.
+        konfirmasiOleh: /^null$/i.test(String(row.PesKonOleh ?? "").trim())
+          ? null
+          : resolvePegawaiIdNullable(row.PesKonOleh),
         tglInput: safeDate(row.PesInputTgl) ?? new Date(),
       };
 

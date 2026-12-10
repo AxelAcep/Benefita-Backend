@@ -19,6 +19,7 @@ router.post(
   createKonfirmasi,
 );
 router.get("/", authMiddleware, authorize("input", "read"), getListKonfirmasi);
+router.get("/:id/surat", authMiddleware, authorize("input", "read"), require("../controllers/surat-konfirmasi.controller").getSuratKonfirmasi);
 router.get("/:id", authMiddleware, authorize("input", "read"), getKonfirmasiById);
 router.put(
   "/:id",

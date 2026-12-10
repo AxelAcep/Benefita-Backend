@@ -207,6 +207,7 @@ router.post(
 // Express selalu memilih yang pertama dan getPenawaranById tidak pernah
 // terpanggil. Yang per-id dipindah ke jalur sendiri.
 router.get("/penawaran/detail/:id", authMiddleware, authorize("database", "read"), getPenawaranById);
+router.get("/penawaran/:id/surat", authMiddleware, authorize("database", "read"), require("../controllers/surat-penawaran.controller").getSuratPenawaran);
 router.get("/penawaran/:perusahaanId", authMiddleware, authorize("database", "read"), getPenawaran);
 router.put(
   "/penawaran/:id",

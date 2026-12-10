@@ -26,6 +26,8 @@ app.use(
       }
     },
     credentials: true,
+    // Supaya frontend bisa membaca nama file unduhan (mis. surat konfirmasi).
+    exposedHeaders: ["Content-Disposition"],
   }),
 );
 // Dinaikkan dari default 100kb: commit Import Jurnal mengirim ribuan baris

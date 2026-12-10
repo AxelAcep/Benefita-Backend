@@ -2,6 +2,8 @@ const express = require("express");
 const router = express.Router();
 const {
   getPesertaTraining,
+  getRencanaPindahPeserta,
+  pindahPeserta,
   updatePesertaTraining,
   createPesertaTraining,
   getPesertaTrainingById,
@@ -25,6 +27,8 @@ router.get("/jadwal/:noJadwal/rekap-sertifikat", authMiddleware, authorize("inpu
 router.put("/jadwal/:noJadwal/rekap-sertifikat/:id", authMiddleware, authorize("input", "update"), updateRekapSertifikat);
 
 router.get("/jadwal/:noJadwal/peserta", authMiddleware, authorize("input", "read"), getPesertaTraining);
+router.get("/jadwal/:noJadwal/pindah-peserta", authMiddleware, authorize("input", "read"), getRencanaPindahPeserta);
+router.post("/jadwal/:noJadwal/pindah-peserta", authMiddleware, authorize("input", "update"), pindahPeserta);
 router.get("/peserta/:id", authMiddleware, authorize("input", "read"), getPesertaTrainingById);
 router.post(
   "/jadwal/:noJadwal/peserta",

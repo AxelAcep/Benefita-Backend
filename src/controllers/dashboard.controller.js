@@ -82,8 +82,12 @@ const getMarketingActivity = async (req, res) => {
 
     const marketingUsers = await prisma.user.findMany({
       where: {
-        role: { in: ["MARKETING_STAFF", "MARKETING_SEMENTARA"] },
         pegawai: { statusAktif: true },
+        OR: [
+          { role: { in: ["MARKETING_STAFF", "MARKETING_SEMENTARA"] } },
+          // Mulyadi (Direktur, SUPER_ADMIN) ikut dimonitor karena memegang akun.
+          { pegawai: { userData: "MA" } },
+        ],
       },
       include: { pegawai: true },
     });
@@ -298,6 +302,40 @@ const getJadwalFix = async (req, res) => {
   }
 };
 
+const STATUS_PRIORITAS = "PRIORITAS";
+
+// Toggle prioritas (bintang) di Kalender Training. Disimpan di kolom lama
+// statusPrio (JadStatusPrio di sistem MySQL), yang selain ini tidak dipakai.
+const setPrioritasJadwal = async (req, res) => {
+  try {
+    if (typeof req.body?.isHot !== "boolean") {
+      return res
+        .status(400)
+        .json({ success: false, message: "isHot harus boolean." });
+    }
+    const jadwal = await prisma.jadwalTraining.update({
+      where: { noJadwal: req.params.noJadwal },
+      data: { statusPrio: req.body.isHot ? STATUS_PRIORITAS : null },
+      select: { noJadwal: true, statusPrio: true },
+    });
+    res.json({
+      success: true,
+      data: {
+        noJadwal: jadwal.noJadwal,
+        isHot: jadwal.statusPrio === STATUS_PRIORITAS,
+      },
+    });
+  } catch (err) {
+    if (err.code === "P2025") {
+      return res
+        .status(404)
+        .json({ success: false, message: "Jadwal tidak ditemukan." });
+    }
+    console.error(err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
 const getKalenderTraining = async (req, res) => {
   try {
     const { bulan, tahun, search } = req.query;
@@ -326,7 +364,7 @@ const getKalenderTraining = async (req, res) => {
         }),
       },
       include: {
-        peserta: { select: { status: true } },
+        peserta: { select: { status: true, ujian: true, metode: true } },
         trainers: { include: { trainer: { select: { nama: true } } } },
         judulTraining: { select: { tipe: true } },
       },
@@ -363,26 +401,53 @@ const getKalenderTraining = async (req, res) => {
         }
       }
 
-      // Tentukan lokasiType
+      // Tentukan lokasiType. Utamakan metode peserta aktif (TEN/FIX):
+      // online semua -> online, offline semua -> offline, campur -> hybrid.
+      // Belum ada peserta bermetode -> ikut metode jadwal.
+      const metodePeserta = new Set(
+        j.peserta
+          .filter((p) => p.status === "TENTATIF" || p.status === "FIX")
+          .map((p) => (p.metode || "").trim().toLowerCase())
+          .filter((m) => m === "online" || m === "offline"),
+      );
       const metodeLower = j.metode?.toLowerCase() ?? "";
-      const lokasiType = metodeLower.includes("online")
-        ? "online"
-        : metodeLower.includes("hybrid")
+      const lokasiType =
+        metodePeserta.size === 2
           ? "hybrid"
-          : "hotel";
+          : metodePeserta.has("online")
+            ? "online"
+            : metodePeserta.has("offline")
+              ? "hotel"
+              : metodeLower.includes("online")
+                ? "online"
+                : metodeLower.includes("hybrid")
+                  ? "hybrid"
+                  : "hotel";
 
       const ten = j.peserta.filter((p) => p.status === "TENTATIF").length;
       const fix = j.peserta.filter((p) => p.status === "FIX").length;
+      // Peserta "Refresh & Ujian" (PesertaTraining.ujian), dipisah di sel Ten/Fix.
+      // Cocokkan juga penulisan lain: "Ref+Uji", "Refreshment & Uji Kompetensi".
+      const isRefUji = (p) => /ref.*uji/i.test(p.ujian || "");
+      const tenRefUji = j.peserta.filter(
+        (p) => p.status === "TENTATIF" && isRefUji(p),
+      ).length;
+      const fixRefUji = j.peserta.filter(
+        (p) => p.status === "FIX" && isRefUji(p),
+      ).length;
       const totalPeserta = ten + fix;
       const trainers = j.trainers.map((t) => t.trainer.nama);
 
       return {
-        judul: j.judulLengkap,
+        // Tampilkan judul pendek bila ada; judul lengkap untuk tooltip.
+        judul: j.judulPendek?.trim() || j.judulLengkap,
+        judulLengkap: j.judulLengkap,
         noJadwal: j.noJadwal,
         jenis: j.jenisTraining,
         tipe: j.judulTraining.tipe,
         status: j.status,
-        isHot: totalPeserta >= 20,
+        // Prioritas diset manual oleh admin lewat setPrioritasJadwal.
+        isHot: j.statusPrio === STATUS_PRIORITAS,
         metode: j.metode,
         lokasi: j.kota,
         lokasiType,
@@ -390,6 +455,8 @@ const getKalenderTraining = async (req, res) => {
         biaya: j.biaya,
         ten,
         fix,
+        tenRefUji,
+        fixRefUji,
         peserta: totalPeserta,
         trainers,
         tglMulai: j.tglMulai,
@@ -477,9 +544,120 @@ const getFlyerJadwal = async (req, res) => {
   }
 };
 
+/**
+ * Jadwal Pelatihan tahunan (matriks judul x 12 bulan), meniru PDF
+ * "Jadwal Training PT Benefita Indonesia tahun ...". Sumbernya sama dengan
+ * flyer bulanan: jadwal REG yang tidak BATAL.
+ *
+ * Kelompok I berisi judul ber-biaya uji (sertifikasi BNSP); sisanya
+ * dikelompokkan menurut prefix kode. Judul tanpa jadwal di tahun itu masuk
+ * daftar "by request".
+ */
+const KELOMPOK_TAHUNAN = [
+  { kode: "EP", nama: "PROPER (Biru - Hijau - Emas) dan Pengelolaan Lingkungan" },
+  { kode: "HAZ", nama: "Pengelolaan Bahan B3, Limbah B3 dan Sampah" },
+  { kode: "EM", nama: "Pemantauan dan Pengukuran Lingkungan" },
+  { kode: "ENG", nama: "Manajemen Energi dan Gas Rumah Kaca" },
+  { kode: "WM", nama: "Pengelolaan Air dan Limbah Cair" },
+  { kode: "IMS", nama: "Sistem Manajemen Internasional" },
+  { kode: "CSR", nama: "Corporate Social Responsibility and Sustainable Development Goals", prefix: ["CSR", "SDG"] },
+  { kode: "ESG", nama: "Environmental, Social And Governance" },
+];
+const SINGKATAN_KOTA = { cikarang: "CKR", bandung: "BDG", jakarta: "JKT" };
+
+const getJadwalTahunan = async (req, res) => {
+  try {
+    const tahun =
+      Number(req.query.tahun) || wibCalendarDate(Date.now()).getUTCFullYear() + 1;
+
+    const [judulList, jadwalList, user] = await Promise.all([
+      prisma.judulTraining.findMany({
+        select: {
+          kode: true, judulTraining: true, biayaOnline: true,
+          biayaOffline: true, biayaSertifikasi: true,
+        },
+      }),
+      prisma.jadwalTraining.findMany({
+        where: {
+          tglMulai: { gte: startOfWibMonth(tahun, 0), lt: startOfWibMonth(tahun + 1, 0) },
+          NOT: { status: "BATAL" },
+          jenisTraining: { in: ["REG", "Regular"] },
+        },
+        select: { kodePelatihan: true, tglMulai: true, tglSelesai: true, kota: true, metode: true },
+        orderBy: { tglMulai: "asc" },
+      }),
+      prisma.user.findUnique({
+        where: { id: req.user.userId },
+        select: { phone: true, email: true, pegawai: { select: { nama: true, prefix: true } } },
+      }),
+    ]);
+
+    // kode -> 12 bulan berisi daftar { tanggal, lokasi }
+    const perKode = {};
+    for (const j of jadwalList) {
+      const a = wibCalendarDate(j.tglMulai);
+      const b = j.tglSelesai ? wibCalendarDate(j.tglSelesai) : a;
+      const tanggal =
+        a.getTime() >= b.getTime() ? `${a.getUTCDate()}` : `${a.getUTCDate()}-${b.getUTCDate()}`;
+      const kota = (j.kota || "").trim();
+      const lokasi = /^online$/i.test((j.metode || "").trim())
+        ? "online"
+        : SINGKATAN_KOTA[kota.split(/[\s-]/)[0].toLowerCase()] ?? kota;
+      perKode[j.kodePelatihan] ??= Array.from({ length: 12 }, () => []);
+      perKode[j.kodePelatihan][a.getUTCMonth()].push({ tanggal, lokasi });
+    }
+
+    const urutKode = (x, y) => x.kode.localeCompare(y.kode, "id", { numeric: true });
+    const item = (t) => ({
+      kode: t.kode,
+      judul: t.judulTraining.replace(/\s+/g, " ").trim(),
+      online: t.biayaOnline,
+      offline: t.biayaOffline,
+      biayaUji: t.biayaSertifikasi || 0,
+      bulan: perKode[t.kode],
+    });
+
+    const terjadwal = judulList.filter((t) => perKode[t.kode]).sort(urutKode);
+    const sudah = new Set();
+    const ambil = (cocok) =>
+      terjadwal.filter((t) => !sudah.has(t.kode) && cocok(t)).map((t) => (sudah.add(t.kode), item(t)));
+
+    const kelompok = [
+      { kode: "", nama: "Pelatihan Sertifikasi Kompetensi BNSP", items: ambil((t) => (t.biayaSertifikasi || 0) > 0) },
+      ...KELOMPOK_TAHUNAN.map((k) => ({
+        kode: k.kode,
+        nama: k.nama,
+        items: ambil((t) => (k.prefix ?? [k.kode]).includes(t.kode.split("-")[0])),
+      })),
+      { kode: "", nama: "Lainnya", items: ambil(() => true) },
+    ].filter((k) => k.items.length);
+
+    const byRequest = judulList
+      .filter((t) => !perKode[t.kode])
+      .sort(urutKode)
+      .map((t) => ({ kode: t.kode, judul: t.judulTraining.replace(/\s+/g, " ").trim() }));
+
+    res.json({
+      tahun,
+      kelompok,
+      byRequest,
+      kontak: {
+        nama: user?.pegawai?.prefix || user?.pegawai?.nama || "",
+        phone: user?.phone ?? "",
+        email: user?.email ?? "",
+      },
+    });
+  } catch (err) {
+    console.error("[dashboard:jadwal-tahunan]", err);
+    res.status(500).json({ message: "Gagal mengambil jadwal tahunan." });
+  }
+};
+
 module.exports = {
   getFlyerJadwal,
+  getJadwalTahunan,
   getMarketingActivity,
+  setPrioritasJadwal,
   getKehadiran,
   getJadwalFix,
   getKalenderTraining,

@@ -43,6 +43,12 @@ model Pegawai {
   fotoUrl String?
   fotoKey String?
 
+  /// Gambar tanda tangan (URL http(s) atau path file di server) untuk surat
+  /// seperti surat konfirmasi. Kosong = surat tanpa tanda tangan.
+  ttdUrl String?
+
+  penawaranDibuat Penawaran[] @relation("PenawaranDibuatOleh")
+
   // Field migrasi
   nik                String?
   tempatTanggalLahir String?
@@ -468,6 +474,10 @@ model Penawaran {
 
   perusahaanId String
   perusahaan   TabPerusahaan @relation(fields: [perusahaanId], references: [noInduk])
+
+  /// Pegawai yang membuat penawaran; nama & tanda tangannya dipakai di surat.
+  pembuatId String?  @map("pembuat_id")
+  pembuat   Pegawai? @relation("PenawaranDibuatOleh", fields: [pembuatId], references: [id], onDelete: SetNull)
 
   @@map("penawaran")
 }
@@ -908,10 +918,16 @@ model Konfirmasi {
   id Int @id @default(autoincrement())
 
   // Nomor & tanggal
-  noKonfirmasi      String    @unique
+  noKonfirmasi      String
+  nomorUnik         String?   @unique
+  sumberId          Int?      @unique
+  sumber            Json?
   tanggalKonfirmasi DateTime  @default(now())
   tanggalPelatihan  DateTime?
   metode            String // "Offline" | "Online"
+  lokasiTraining    String?
+  alamatLokasi      String?
+  kotaTraining      String?
   kepada            String?
 
   // Snapshot data pelatihan & peserta (biar histori tetap utuh walau data asal berubah)
@@ -937,8 +953,8 @@ model Konfirmasi {
   pesertaTraining   PesertaTraining @relation(fields: [pesertaTrainingId], references: [id])
 
   // Dikonfirmasi oleh siapa
-  dibuatOlehId String
-  dibuatOleh   Pegawai @relation("KonfirmasiDibuatOleh", fields: [dibuatOlehId], references: [id])
+  dibuatOlehId String?
+  dibuatOleh   Pegawai? @relation("KonfirmasiDibuatOleh", fields: [dibuatOlehId], references: [id])
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

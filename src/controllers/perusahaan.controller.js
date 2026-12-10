@@ -3,6 +3,10 @@ const { ambilIzin } = require("../middlewares/permission.middleware");
 const prisma = new PrismaClient();
 const PRIORITAS_LETTERS = ["A", "B", "C", "D", "E"];
 
+// Prioritas MA/NN hanya boleh diisi/diubah Super Admin dan Admin.
+const BOLEH_UBAH_PRIORITAS_MA = ["SUPER_ADMIN", "ADMIN"];
+const bolehUbahPrioritasMa = (req) => BOLEH_UBAH_PRIORITAS_MA.includes(req.user?.role);
+
 const prioritasHuruf = (value) => {
   const huruf = value?.trim().charAt(0).toUpperCase();
   return PRIORITAS_LETTERS.includes(huruf) ? huruf : null;
@@ -188,6 +192,9 @@ const createTabPerusahaan = async (req, res) => {
     } = req.body;
 
     // ================= VALIDASI
+    if (prioritasHuruf(prioritasMa) && !bolehUbahPrioritasMa(req)) {
+      return res.status(403).json({ message: "Prioritas MA/NN hanya bisa diisi oleh Super Admin atau Admin." });
+    }
     for (const field of ["prioritasMa", "prioritasAe"]) {
       const value = req.body[field];
       if (value != null && value !== "" &&
@@ -541,6 +548,12 @@ const updatePerusahaan = async (req, res) => {
       return res.status(404).json({
         message: `Data ${noInduk} tidak ditemukan.`,
       });
+    }
+
+    if (body.prioritasMa !== undefined &&
+        (body.prioritasMa || null) !== prioritasHuruf(existing.prioritasMa) &&
+        !bolehUbahPrioritasMa(req)) {
+      return res.status(403).json({ message: "Prioritas MA/NN hanya bisa diubah oleh Super Admin atau Admin." });
     }
 
     const now = new Date();
@@ -1485,9 +1498,31 @@ const createPenawaran = async (req, res) => {
       ? kodePelatihan
       : JSON.parse(kodePelatihan);
 
+    // Nomor surat melanjutkan urutan tahun berjalan, format lama
+    // "0526/BNFT-MKT-XI/2026". Pembuat = user login (nama & ttd di surat).
+    const now = new Date(Date.now() + 7 * 3600_000);
+    const tahun = now.getUTCFullYear();
+    const romawi = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"][now.getUTCMonth()];
+    const terakhir = await prisma.$queryRaw`
+      SELECT COALESCE(MAX(NULLIF(substring(no_surat from '^[0-9]+'), '')::int), 0) AS n
+        FROM "benefita"."penawaran" WHERE no_surat LIKE ${`%/${tahun}`}`;
+    const urut = String(Number(terakhir[0]?.n ?? 0) + 1).padStart(4, "0");
+    const perusahaan = await prisma.tabPerusahaan.findUnique({
+      where: { noInduk: perusahaanId },
+      select: { company: true },
+    });
+    const pembuat = req.user?.pegawaiId
+      ? await prisma.pegawai.findUnique({ where: { id: req.user.pegawaiId }, select: { nama: true, prefix: true } })
+      : null;
+
     const penawaran = await prisma.penawaran.create({
       data: {
         kodePelatihan: kodeArray,
+        noSurat: `${urut}/BNFT-MKT-${romawi}/${tahun}`,
+        keterangan: "Penawaran Training",
+        tujuan: perusahaan?.company?.trim() || null,
+        pengirim: (pembuat?.prefix || pembuat?.nama || "").toUpperCase() || null,
+        ...(req.user?.pegawaiId && { pembuat: { connect: { id: req.user.pegawaiId } } }),
         perusahaan: {
           connect: {
             noInduk: perusahaanId,

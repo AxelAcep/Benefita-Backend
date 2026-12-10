@@ -109,6 +109,19 @@ function bacaHarga(body) {
   return hasil;
 }
 
+function bacaLokasi(body) {
+  const hasil = {};
+  for (const field of ["lokasiTraining", "alamatLokasi", "kotaTraining"]) {
+    const value = body[field];
+    if (value === undefined) continue;
+    if (value !== null && (typeof value !== "string" || value.length > 2000)) {
+      throw new Error(`${field} harus berupa teks maksimal 2000 karakter.`);
+    }
+    hasil[field] = value?.trim() || null;
+  }
+  return hasil;
+}
+
 const createKonfirmasi = async (req, res) => {
   try {
     const {
@@ -128,8 +141,8 @@ const createKonfirmasi = async (req, res) => {
       return res.status(401).json({ message: "User tidak ditemukan." });
     }
 
-    let harga;
-    try { harga = bacaHarga(req.body); } catch (e) { return res.status(400).json({ message: e.message }); }
+    let harga, lokasi;
+    try { harga = bacaHarga(req.body); lokasi = bacaLokasi(req.body); } catch (e) { return res.status(400).json({ message: e.message }); }
 
     const parsedPesertaId = parseInt(pesertaTrainingId);
     if (!pesertaTrainingId || isNaN(parsedPesertaId)) {
@@ -174,8 +187,13 @@ const createKonfirmasi = async (req, res) => {
           const created = await tx.konfirmasi.create({
             data: {
               noKonfirmasi,
+              nomorUnik: noKonfirmasi,
               tanggalPelatihan: tanggalPelatihanValue,
               metode,
+              lokasiTraining: peserta.jadwalTraining.lokasiDetail?.trim().toLowerCase() === peserta.jadwalTraining.kota?.trim().toLowerCase()
+                ? null : peserta.jadwalTraining.lokasiDetail,
+              kotaTraining: peserta.jadwalTraining.kota,
+              ...lokasi,
               kepada: kepada ?? null,
               kodePelatihan: peserta.jadwalTraining.kodePelatihan,
               namaPeserta: namaPeserta ?? peserta.nama,
@@ -205,7 +223,7 @@ const createKonfirmasi = async (req, res) => {
         break;
       } catch (err) {
         const isDuplicateNoKonfirmasi =
-          err.code === "P2002" && err.meta?.target?.includes("noKonfirmasi");
+          err.code === "P2002" && err.meta?.target?.includes("nomorUnik");
         if (!isDuplicateNoKonfirmasi || attempt === 4) throw err;
       }
     }
@@ -267,7 +285,7 @@ const getListKonfirmasi = async (req, res) => {
         where,
         skip,
         take: limitNum,
-        orderBy: { createdAt: "desc" },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         include: KONFIRMASI_INCLUDE,
       }),
     ]);
@@ -346,8 +364,8 @@ const updateKonfirmasi = async (req, res) => {
       noIndukInstansi,
     } = req.body;
 
-    let harga;
-    try { harga = bacaHarga(req.body); } catch (e) { return res.status(400).json({ message: e.message }); }
+    let harga, lokasi;
+    try { harga = bacaHarga(req.body); lokasi = bacaLokasi(req.body); } catch (e) { return res.status(400).json({ message: e.message }); }
 
     const resolvedInstansi =
       noIndukInstansi !== undefined
@@ -364,6 +382,7 @@ const updateKonfirmasi = async (req, res) => {
       where: { id: parsedId },
       data: {
         metode: metode ?? existing.metode,
+        ...lokasi,
         tanggalPelatihan: tanggalPelatihan
           ? new Date(tanggalPelatihan)
           : existing.tanggalPelatihan,

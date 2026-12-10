@@ -27,6 +27,7 @@ const dokumenPembayaranControllers = require("./dokumen-pembayaran.controller");
 const invoicePelatihanControllers = require("./invoice-pelatihan.controller");
 
 module.exports = {
+  ...require("./pindah-peserta.controller"),
   ...userControllers,
   ...perusahaanControllers,
   ...trainingControllers,

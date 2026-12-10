@@ -95,9 +95,14 @@ async function main() {
         durasi: safeInt(row.JadDurasi),
         tglRencana: safeDate(row.JadTglRencana),
         periode: row.JadPeriode || null,
-        tipe: row.JadTipe || null,
+        tipe: row.JudulTipe || null, // kolom MySQL: JudulTipe (bukan JadTipe)
         penawaran: row.JadPenawaran || null,
-        statusPrio: row.JadStatusPrio || null,
+        // Kolom MySQL salah ketik: JadSatusPrio. Web lama menandai jadwal prioritas
+        // dengan warna oranye ("orange"/"#FF9933"); "white"/kosong = bukan.
+        // Dashboard membaca prioritas sebagai statusPrio === "PRIORITAS".
+        statusPrio: ["orange", "#ff9933"].includes(String(row.JadSatusPrio ?? "").trim().toLowerCase())
+          ? "PRIORITAS"
+          : null,
         trainer: row.JadTrainer || null,
         statusTr: row.JadStatusTr || null,
         updTgl: safeDate(row.JadUpdTgl),
