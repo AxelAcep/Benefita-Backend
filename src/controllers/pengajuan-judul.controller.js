@@ -1,5 +1,4 @@
-const { PrismaClient } = require("@prisma/client");
-const prisma = new PrismaClient();
+const prisma = require("../lib/prisma");
 const canReview = (req) => req.user?.role === "SUPER_ADMIN";
 const include = { perusahaan: { select: { company: true } }, inputOleh: { select: { id: true, nama: true } } };
 const fail = (status, message) => { const error = new Error(message); error.status = status; throw error; };

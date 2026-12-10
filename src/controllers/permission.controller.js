@@ -7,13 +7,12 @@
  * matriks, satu ceklis yang salah bisa membuat role lain menaikkan izinnya
  * sendiri, atau membuat semua orang terkunci tanpa jalan balik.
  */
-const { PrismaClient } = require("@prisma/client");
 const {
   resetCachePermission,
   AKSI_VALID,
 } = require("../middlewares/permission.middleware");
 
-const prisma = new PrismaClient();
+const prisma = require("../lib/prisma");
 
 /**
  * Daftar role dibaca dari tabel, bukan dari enum. Dulu Object.values(

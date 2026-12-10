@@ -9,10 +9,9 @@
  * false: ia tidak punya kuasa apa pun sampai matriksnya dicentang, dan
  * pencentangan itu sendiri tetap SUPER_ADMIN saja.
  */
-const { PrismaClient } = require("@prisma/client");
 const { resetCachePermission } = require("../middlewares/permission.middleware");
 
-const prisma = new PrismaClient();
+const prisma = require("../lib/prisma");
 
 /** Modul yang dipakai matriks izin; role baru dibuatkan barisnya untuk semua. */
 const ambilDaftarModul = async () => {

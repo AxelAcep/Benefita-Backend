@@ -1,5 +1,5 @@
-const { PrismaClient, Prisma } = require("@prisma/client");
-const prisma = new PrismaClient();
+const { Prisma } = require("@prisma/client");
+const prisma = require("../lib/prisma");
 
 // Kode diverifikasi terhadap tabjudul MySQL dan kolom daftar server lama.
 const BNSP_COLUMNS = {

@@ -6,8 +6,8 @@
 // generate jurnal pas request di-approve). Ditaruh di sini (bukan di
 // salah satu controller) biar gak circular-require.
 
-const { PrismaClient, Prisma } = require("@prisma/client");
-const prisma = new PrismaClient();
+const { Prisma } = require("@prisma/client");
+const prisma = require("../lib/prisma");
 
 // Akun jenis ASET & BEBAN itu "debit-normal" (saldo nambah kalau didebit).
 // Akun jenis LIABILITAS, MODAL, PENDAPATAN itu "kredit-normal" (saldo

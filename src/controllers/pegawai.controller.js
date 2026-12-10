@@ -1,10 +1,9 @@
-const { PrismaClient } = require("@prisma/client");
 const bcrypt = require("bcrypt");
 const fs = require("fs");
 const path = require("path");
 const { normalEmail } = require("../utils/email");
 
-const prisma = new PrismaClient();
+const prisma = require("../lib/prisma");
 
 // ─────────────────────────────────────────────
 // CREATE PEGAWAI (otomatis create User)

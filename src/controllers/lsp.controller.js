@@ -1,7 +1,7 @@
 // Controller LSP (Lembaga Sertifikasi Profesi) — master data + transaksi.
-const { PrismaClient, Prisma } = require("@prisma/client");
+const { Prisma } = require("@prisma/client");
 
-const prisma = new PrismaClient();
+const prisma = require("../lib/prisma");
 
 /**
  * CREATE TUK

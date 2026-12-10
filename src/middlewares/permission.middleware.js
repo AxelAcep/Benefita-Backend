@@ -8,9 +8,8 @@
  * menyembunyikan tombol; tanpa middleware ini endpoint tetap bisa dipanggil
  * langsung oleh siapa pun yang punya token.
  */
-const { PrismaClient } = require("@prisma/client");
 
-const prisma = new PrismaClient();
+const prisma = require("../lib/prisma");
 
 const AKSI_VALID = ["create", "read", "update", "delete"];
 

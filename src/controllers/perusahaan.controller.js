@@ -1,6 +1,6 @@
-const { PrismaClient, Prisma } = require("@prisma/client");
+const { Prisma } = require("@prisma/client");
 const { ambilIzin } = require("../middlewares/permission.middleware");
-const prisma = new PrismaClient();
+const prisma = require("../lib/prisma");
 const PRIORITAS_LETTERS = ["A", "B", "C", "D", "E"];
 
 // Prioritas MA/NN hanya boleh diisi/diubah Super Admin dan Admin.

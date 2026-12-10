@@ -1,5 +1,5 @@
-const { PrismaClient, Prisma } = require("@prisma/client");
-const prisma = new PrismaClient();
+const { Prisma } = require("@prisma/client");
+const prisma = require("../lib/prisma");
 const MODES = ["final", "sertifikat-bnsp", "permintaan-offline", "bulanan", "fix", "cancle", "rekap-ae", "rekap-customer", "rekap-tahunan", "rekap-pelatihan", "data-uji", "data-uji-pelatihan"];
 
 async function getPesertaOpsi(req, res) {

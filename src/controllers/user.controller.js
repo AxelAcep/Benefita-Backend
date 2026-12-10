@@ -1,11 +1,10 @@
-const { PrismaClient } = require("@prisma/client");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
 const { sendOTP } = require("../middlewares/whatsapp.middleware");
 const { normalEmail } = require("../utils/email");
 
-const prisma = new PrismaClient();
+const prisma = require("../lib/prisma");
 
 // ─────────────────────────────────────────────
 // HELPERS

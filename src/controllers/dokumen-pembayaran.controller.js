@@ -1,5 +1,5 @@
-const {PrismaClient,Prisma}=require('@prisma/client');
-const prisma=new PrismaClient();
+const { Prisma } = require("@prisma/client");
+const prisma = require("../lib/prisma");
 const ROMAN=['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
 const moneyFields=['harga','ppn','diskon','total','dibayar','subtotal','pph23'];
 // Invoice (permintaan Finance 27-11-26): Pembayaran saat Penyimpanan = Biaya × Jumlah Peserta − Diskon,

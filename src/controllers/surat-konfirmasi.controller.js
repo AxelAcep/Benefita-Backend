@@ -3,10 +3,9 @@
 // yang sudah tersimpan; pengirim & tanda tangan = pegawai yang konfirmasi
 // (Konfirmasi.dibuatOleh). Pegawai.ttdUrl kosong = tanpa gambar tanda tangan.
 const PDFDocument = require("pdfkit");
-const { PrismaClient } = require("@prisma/client");
 const { LOGO, tglEn, tglId, rentangId, muatTtd, headerPdf, footer, blokTtd } = require("../services/surat.service");
 
-const prisma = new PrismaClient();
+const prisma = require("../lib/prisma");
 
 const getSuratKonfirmasi = async (req, res) => {
   try {

@@ -4,10 +4,9 @@
 // penawaran; penawaran lama (tanpa pembuat) dicocokkan lewat kolom pengirim
 // ("WULAN") ke awalan email user ("wulan@...").
 const PDFDocument = require("pdfkit");
-const { PrismaClient } = require("@prisma/client");
 const { LOGO, wib, tglId, rentangId, muatTtd, headerPdf, footer, blokTtd } = require("../services/surat.service");
 
-const prisma = new PrismaClient();
+const prisma = require("../lib/prisma");
 
 const KIRI = 51;
 const LEBAR = 493;

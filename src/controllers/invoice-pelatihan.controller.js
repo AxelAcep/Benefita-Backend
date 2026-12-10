@@ -1,7 +1,6 @@
 // Daftar invoice/kwitansi pelatihan dan rekap pengiriman + bupot pajak.
 // Satu baris = satu PesertaTraining yang sudah punya noInvoice.
-const { PrismaClient } = require("@prisma/client");
-const prisma = new PrismaClient();
+const prisma = require("../lib/prisma");
 
 const harga = prisma.pesertaTraining.fields.hargaTotal;
 

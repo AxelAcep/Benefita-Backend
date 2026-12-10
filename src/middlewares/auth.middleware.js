@@ -1,6 +1,5 @@
 const jwt = require("jsonwebtoken");
-const { PrismaClient } = require("@prisma/client");
-const prisma = new PrismaClient();
+const prisma = require("../lib/prisma");
 /**
  * Middleware verifikasi JWT
  * Taruh di route yang butuh autentikasi

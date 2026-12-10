@@ -10,9 +10,8 @@
  * Penyaringan itu dipasang di query, bukan di frontend, supaya tidak bisa
  * dilewati dengan memanggil endpoint langsung.
  */
-const { PrismaClient } = require("@prisma/client");
 
-const prisma = new PrismaClient();
+const prisma = require("../lib/prisma");
 
 const SUPER_ADMIN = "SUPER_ADMIN";
 

@@ -1,5 +1,4 @@
-const { PrismaClient } = require("@prisma/client");
-const prisma = new PrismaClient();
+const prisma = require("../lib/prisma");
 const TYPES = { umum: "BNFT", marketing: "BNFT-MKT", lsp: "LSP" };
 const ROMAN = ["I","II","III","IV","V","VI","VII","VIII","IX","X","XI","XII"];
 const include = { tujuan: { select: { noInduk:true,company:true } }, pengirim: { select: { id:true,nama:true } } };
