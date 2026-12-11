@@ -354,7 +354,21 @@ const deleteDokumen = async (req, res) => {
   }
 };
 
+/**
+ * Daftar ringan id + nama + prefix (userData) semua pegawai, untuk frontend
+ * menampilkan prefix di tabel/komponen. Tanpa data pribadi, jadi cukup login.
+ */
+const getPrefixPegawai = async (req, res) => {
+  try {
+    const data = await prisma.pegawai.findMany({ select: { id: true, nama: true, userData: true } });
+    res.json({ data: data.map((p) => ({ id: p.id, nama: p.nama, prefix: p.userData?.trim() || null })) });
+  } catch (err) {
+    res.status(500).json({ message: "Gagal mengambil prefix pegawai." });
+  }
+};
+
 module.exports = {
+  getPrefixPegawai,
   createPegawai,
   getPegawai,
   updatePegawai,

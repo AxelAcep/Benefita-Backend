@@ -7,6 +7,7 @@ const {
   getPegawai,
   updatePegawai,
   getListPegawai,
+  getPrefixPegawai,
   deletePegawai,
   resetPassword,
   resetDevice,
@@ -31,6 +32,8 @@ router.get(
   authorize("karyawan", "read"),
   getListPegawai
 );
+// Sebelum "/:id" supaya "prefix" tidak dibaca sebagai id.
+router.get("/prefix", authMiddleware, getPrefixPegawai);
 router.get(
   "/:id",
   authMiddleware,

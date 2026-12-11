@@ -118,10 +118,8 @@ async function main() {
     const noIndukPerusahaan = row.PesNoInduk
       ? String(row.PesNoInduk).trim()
       : null;
-    if (!noIndukPerusahaan) {
-      console.warn(`⚠️ Skipped ID ${mysqlId} — no PesNoInduk`);
-      continue;
-    }
+    // Peserta tanpa PesNoInduk tetap dimigrasi dengan perusahaan kosong
+    // (808 baris, mayoritas 2012–2013). Dulu di-skip sehingga hilang.
 
     const jadwalExists = await prisma.jadwalTraining.findUnique({
       where: { noJadwal },
@@ -139,7 +137,7 @@ async function main() {
         })
       : null;
     const resolvedNoInduk = perusahaanExists ? noIndukPerusahaan : null;
-    if (!perusahaanExists) {
+    if (noIndukPerusahaan && !perusahaanExists) {
       console.warn(
         `⚠️ TabPerusahaan "${noIndukPerusahaan}" tidak ditemukan untuk ID ${mysqlId} — noIndukPerusahaan di-set null`,
       );

@@ -407,6 +407,8 @@ model HakAksesKaryawan {
   id            String   @id @default(cuid())
   perusahaanId  String
   pegawaiId     String? // Nullable
+  /// Kode pemegang lama (mis. "RA") bila pegawainya tidak ada di sistem.
+  kodePegawai   String?
   jenisAkses    String
   status        String?
   tanggalDibuat DateTime @default(now())

@@ -2335,15 +2335,18 @@ async function singkatanAkses(noIndukList) {
   const map = new Map();
   if (!noIndukList.length) return map;
   const list = await prisma.hakAksesKaryawan.findMany({
-    where: { perusahaanId: { in: noIndukList }, jenisAkses: { in: HAK_AKSES_JENIS }, pegawaiId: { not: null } },
-    select: { perusahaanId: true, jenisAkses: true, pegawai: { select: { prefix: true, userData: true, kode: true, nama: true } } },
+    where: {
+      perusahaanId: { in: noIndukList }, jenisAkses: { in: HAK_AKSES_JENIS },
+      OR: [{ pegawaiId: { not: null } }, { kodePegawai: { not: null } }],
+    },
+    select: { perusahaanId: true, jenisAkses: true, kodePegawai: true, pegawai: { select: { prefix: true, userData: true, kode: true, nama: true } } },
     orderBy: { tanggalDibuat: "asc" },
   });
   for (const a of list) {
     const g = a.pegawai;
-    if (!g) continue;
-    const inisial = g.nama.split(/\s+/).filter(Boolean).slice(0, 2).map((k) => k[0]).join("").toUpperCase();
-    const kode = (g.prefix || g.userData || g.kode || inisial || "").trim();
+    // Pemegang lama tanpa Pegawai: kodenya tersimpan sebagai teks (mis. "RA").
+    const inisial = g ? g.nama.split(/\s+/).filter(Boolean).slice(0, 2).map((k) => k[0]).join("").toUpperCase() : "";
+    const kode = (g ? g.prefix || g.userData || g.kode || inisial : a.kodePegawai || "").trim();
     if (!kode) continue;
     if (!map.has(a.perusahaanId)) map.set(a.perusahaanId, {});
     const entry = map.get(a.perusahaanId);

@@ -110,7 +110,7 @@ async function getAkunPerusahaan(req, res) {
       }),
       prisma.hakAksesKaryawan.findMany({
         where: { perusahaanId: { in: ids } },
-        select: { perusahaanId: true, jenisAkses: true, status: true, pegawai: { select: { nama: true } } },
+        select: { perusahaanId: true, jenisAkses: true, status: true, kodePegawai: true, pegawai: { select: { nama: true } } },
       }),
     ]) : [[], []];
 
@@ -121,7 +121,10 @@ async function getAkunPerusahaan(req, res) {
       const k = `${a.perusahaanId}:${a.jenisAkses}`;
       if (!pemilik.has(k)) pemilik.set(k, { nama: [], status: null });
       const v = pemilik.get(k);
+      // Nama lengkap dikirim; frontend menampilkan prefix-nya. Pemegang lama
+      // tanpa Pegawai dikirim kodenya (mis. "RA").
       if (a.pegawai?.nama) v.nama.push(a.pegawai.nama);
+      else if (a.kodePegawai) v.nama.push(a.kodePegawai);
       v.status ??= a.status;
     }
 

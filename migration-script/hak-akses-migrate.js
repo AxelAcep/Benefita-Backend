@@ -45,6 +45,14 @@ const { PrismaClient } = require("@prisma/client");
 
 const prisma = new PrismaClient();
 const DRY_RUN = process.argv.includes("--dry-run");
+/**
+ * --kode-tanpa-pegawai: hanya menambah pemegang yang kodenya tidak ada di
+ * Pegawai (mis. RA, NR — pegawai lama yang sudah dihapus dari tabuser).
+ * Disimpan sebagai teks di kodePegawai (pegawaiId kosong) beserta tanggal
+ * dari token. Pasangan perusahaan+bidang yang sudah punya baris apa pun
+ * dilewati, jadi aman dijalankan di atas hasil migrasi biasa.
+ */
+const HANYA_KODE = process.argv.includes("--kode-tanpa-pegawai");
 const UKURAN_BATCH = 2000;
 
 /** Kolom riwayat -> nilai jenisAkses yang dipakai controller. */
@@ -212,7 +220,7 @@ async function main() {
   const sudahTerisi = new Set(
     (
       await prisma.hakAksesKaryawan.findMany({
-        where: { pegawaiId: { not: null } },
+        where: HANYA_KODE ? {} : { pegawaiId: { not: null } },
         select: { perusahaanId: true, jenisAkses: true },
       })
     ).map((r) => `${r.perusahaanId}\u0000${r.jenisAkses}`),
@@ -254,7 +262,7 @@ async function main() {
       // Tidak ada pemegang, tapi statusnya tercatat. Barisnya tetap dibuat
       // tanpa pegawai, sama seperti baris awal yang dibuat createPerusahaan.
       if (!pemegang) {
-        if (status) {
+        if (status && !HANYA_KODE) {
           hanyaStatus++;
           siap.push({
             perusahaanId: p.noInduk,
@@ -269,6 +277,10 @@ async function main() {
       }
 
       const pegawaiId = kodeKe.get(pemegang.kode);
+      if (HANYA_KODE) {
+        if (!pegawaiId) kandidat.push({ kodePegawai: pemegang.kode, jenisAkses, status, tanggal: pemegang.tanggal });
+        continue;
+      }
       if (!pegawaiId) {
         kodeTakDikenal++;
         contohTakDikenal.set(
@@ -302,15 +314,17 @@ async function main() {
     const jumlahPerPegawai = new Map();
 
     for (const k of kandidat) {
-      const n = jumlahPerPegawai.get(k.pegawaiId) ?? 0;
+      const pemilik = k.pegawaiId ?? `kode:${k.kodePegawai}`;
+      const n = jumlahPerPegawai.get(pemilik) ?? 0;
       if (n >= MAKS_AKSES_PER_PEGAWAI) {
         lewatiBatas++;
         continue;
       }
-      jumlahPerPegawai.set(k.pegawaiId, n + 1);
+      jumlahPerPegawai.set(pemilik, n + 1);
       siap.push({
         perusahaanId: p.noInduk,
-        pegawaiId: k.pegawaiId,
+        pegawaiId: k.pegawaiId ?? null,
+        ...(k.kodePegawai ? { kodePegawai: k.kodePegawai } : {}),
         jenisAkses: k.jenisAkses,
         status: k.status,
         // Kolomnya wajib. Token tanpa tanggal dibiarkan memakai default
