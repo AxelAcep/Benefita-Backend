@@ -468,6 +468,35 @@ const {
   createPengajuanJudulTraining, updatePengajuan, getPengajuanById, getPengajuan,
 } = require("./pengajuan-judul.controller");
 
+/**
+ * Kode owner ENV dari TabPerusahaan.acc, untuk mengisi PesertaTraining.ownEnv.
+ *
+ * Kolom itu riwayat alih tangan dipisah ";", token terbaru di paling kiri,
+ * tiap token <KODE 2 huruf><yymmdd> dan kadang berakhiran "-":
+ *
+ *   "EE240315;MA240315-;IQ200917"
+ *
+ * MA, MU, AM dan "-" BUKAN kode pegawai melainkan status akun, jadi token
+ * itu dilewati. Mengambil token posisi 0 begitu saja salah: dari 53.380
+ * token telanjang di posisi 0, 53.361 berkode MA, dan kebetulan ada pegawai
+ * ber-userData MA (Mulyadi Afmar) dan AM (Affan Marwan). Aturan dan
+ * pembuktiannya ada di migration-script/hak-akses-migrate.js.
+ *
+ * Dikembalikan pemegang sekarang: token pertama yang kodenya bukan status.
+ */
+const STATUS_AKUN_PERUSAHAAN = new Set(["MA", "MU", "AM", "-"]);
+const TOKEN_AKSES = /^([A-Za-z]{2}|-)\s*-?\s*(\d{6})?\s*-?$/;
+
+const kodeOwnerEnv = (acc) => {
+  for (const mentah of String(acc ?? "").split(";")) {
+    const cocok = mentah.trim().match(TOKEN_AKSES);
+    if (!cocok) continue;
+    const kode = cocok[1].toUpperCase();
+    if (!STATUS_AKUN_PERUSAHAAN.has(kode)) return kode;
+  }
+  return null;
+};
+
 const getListPerusahaan = async (req, res) => {
   try {
     const { search = "" } = req.query;
@@ -484,12 +513,16 @@ const getListPerusahaan = async (req, res) => {
       select: {
         noInduk: true,
         company: true,
+        acc: true,
       },
       orderBy: { company: "asc" },
       take: 50, // batasi biar ga berat
     });
 
-    return res.status(200).json({ success: true, data });
+    return res.status(200).json({
+      success: true,
+      data: data.map(({ acc, ...sisa }) => ({ ...sisa, ownEnv: kodeOwnerEnv(acc) })),
+    });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
   }

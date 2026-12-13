@@ -1051,6 +1051,13 @@ const getHakAksesPerusahaan = async (req, res) => {
       select: {
         jenisAkses: true,
         status: true,
+        // Tanggal pemegang mulai memegang. Untuk baris hasil migrasi nilainya
+        // tanggal asli dari token riwayat (mis. "CF260804" -> 2026-08-04);
+        // token tanpa tanggal memakai default now(). Lihat
+        // migration-script/hak-akses-migrate.js.
+        tanggalDibuat: true,
+        // Kode pemegang lama yang pegawainya sudah tidak ada di sistem.
+        kodePegawai: true,
         pegawai: {
           select: {
             id: true,
@@ -1061,6 +1068,7 @@ const getHakAksesPerusahaan = async (req, res) => {
           },
         },
       },
+      orderBy: { tanggalDibuat: "desc" },
     });
 
     // ── Format response ──
@@ -1075,6 +1083,8 @@ const getHakAksesPerusahaan = async (req, res) => {
       akses: akses.map((item) => ({
         jenisAkses: item.jenisAkses,
         status: item.status,
+        tanggalDibuat: item.tanggalDibuat,
+        kodePegawai: item.kodePegawai,
         pegawai: item.pegawai,
       })),
       // Jenis akses yang dipegang akun yang login, untuk tombol Lepas Hak Akses.

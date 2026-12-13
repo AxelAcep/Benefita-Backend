@@ -1,5 +1,37 @@
 
 const prisma = require("../lib/prisma");
+const { rentangId } = require("../services/surat.service");
+
+// Daily otomatis saat surat konfirmasi disimpan, meniru sistem lama: satu
+// baris per surat, aktivitas keluar atas nama pembuat, untuk perusahaan
+// peserta. Kategori dipatok "ENV" — di data lama nilainya murni ikut tahun
+// (BTE 2017-2020, ENV sejak 2021), bukan dari training atau pegawai.
+const DAILY_KATEGORI = "ENV";
+
+/**
+ * Catat daily untuk satu surat konfirmasi. Dilewati tanpa error bila
+ * konfirmasi tidak punya instansi master, karena daily_activity.PERUSAHAAN_ID
+ * wajib isi dan ber-FK ke TabPerusahaan.
+ */
+async function catatDailyKonfirmasi(tx, konfirmasi, jadwal, pegawaiId) {
+  if (!konfirmasi.noIndukInstansi) return null;
+  const tanggal = rentangId(jadwal.tglMulai ?? konfirmasi.tanggalPelatihan, jadwal.tglSelesai);
+  const hariIni = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return tx.dailyActivity.create({
+    data: {
+      perusahaanId: konfirmasi.noIndukInstansi,
+      perusahaan: konfirmasi.instansiNama ?? konfirmasi.instansi?.company ?? "",
+      pegawaiId,
+      keterangan: `membuat surat konfirmasi pelatihan ${konfirmasi.kodePelatihan ?? ""} tanggal ${tanggal} an. ${konfirmasi.namaPeserta}`,
+      kategori: DAILY_KATEGORI,
+      inout: "O",
+      jenisTraining: "REG",
+      tanggal: hariIni,
+      kontak: "",
+      followUp: "",
+    },
+  });
+}
 
 // ─────────────────────────────────────────────
 // HELPER: generate NoKonfirmasi
@@ -216,6 +248,8 @@ const createKonfirmasi = async (req, res) => {
               ...harga,
             },
           });
+
+          await catatDailyKonfirmasi(tx, created, peserta.jadwalTraining, pegawaiId);
 
           return created;
         });

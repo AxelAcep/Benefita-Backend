@@ -12,12 +12,6 @@
     "reason": "Prefix tidak dikenali: \"PPC\""
   },
   {
-    "noInduk": "PR00368",
-    "company": "TPC Indo Plastic & Chemical, PT",
-    "rawValue": "PVC (kap. 100.000 ton/tahun):",
-    "reason": "Prefix tidak dikenali: \"PVC (kap. 100.000 ton/tahun)\""
-  },
-  {
     "noInduk": "PR00249",
     "company": "Jaya Asiatic Shipyard, PT",
     "rawValue": "Kelautan-galangan Kapal",
@@ -40,6 +34,12 @@
     "company": "Monfori Nusantara, PT",
     "rawValue": "Pertanian - Nursery:",
     "reason": "Prefix tidak dikenali: \"Pertanian\""
+  },
+  {
+    "noInduk": "PR00368",
+    "company": "TPC Indo Plastic & Chemical, PT",
+    "rawValue": "PVC (kap. 100.000 ton/tahun):",
+    "reason": "Prefix tidak dikenali: \"PVC (kap. 100.000 ton/tahun)\""
   },
   {
     "noInduk": "PR00379",
@@ -144,6 +144,18 @@
     "reason": "Prefix tidak dikenali: \"printing\""
   },
   {
+    "noInduk": "PR18052",
+    "company": "Utamakan Usaha Aku, PT",
+    "rawValue": " Pengolahan LB3",
+    "reason": "Prefix tidak dikenali: \"Pengolahan LB3\""
+  },
+  {
+    "noInduk": "PR18056",
+    "company": "Wahana Jaya Logistik, PT",
+    "rawValue": " Transporter",
+    "reason": "Prefix tidak dikenali: \"Transporter\""
+  },
+  {
     "noInduk": "PR01854",
     "company": "Foster Isolasi Buana, PT",
     "rawValue": "Polyurethane & Insulation (HVAC), barang isolasi, panel -Air :72 m3",
@@ -222,6 +234,12 @@
     "reason": "Prefix tidak dikenali: \"Furniture\""
   },
   {
+    "noInduk": "PR17814",
+    "company": "Apartemen Permata Eksekutif",
+    "rawValue": " Apartemen",
+    "reason": "Prefix tidak dikenali: \"Apartemen\""
+  },
+  {
     "noInduk": "PR02435",
     "company": "Adira Dinamika Multi Finance Tbk, PT - Kantor Pusat",
     "rawValue": "Finance-Lissing Pembiayaan:Pembiayaan - Konsumsi",
@@ -238,6 +256,12 @@
     "company": "Bahtera Adimina Samudra Tbk, PT",
     "rawValue": "Perikanan:",
     "reason": "Prefix tidak dikenali: \"Perikanan\""
+  },
+  {
+    "noInduk": "PR17831",
+    "company": "Era Caring Indonesia, PT",
+    "rawValue": " Kimia",
+    "reason": "Prefix tidak dikenali: \"Kimia\""
   },
   {
     "noInduk": "PR02477",
@@ -336,6 +360,12 @@
     "reason": "Prefix tidak dikenali: \"EPC\""
   },
   {
+    "noInduk": "PR17856",
+    "company": "Styrindo Mono Indonesia, PT - Slipi",
+    "rawValue": " Kimia",
+    "reason": "Prefix tidak dikenali: \"Kimia\""
+  },
+  {
     "noInduk": "PR02609",
     "company": "Lapindo International Tbk, PT",
     "rawValue": "Plastik kemasan:",
@@ -396,16 +426,10 @@
     "reason": "Prefix tidak dikenali: \"WOM Finance\""
   },
   {
-    "noInduk": "PR03074",
-    "company": "Mega Tower Cakrawala, PT",
-    "rawValue": "EPC-Konraktor-BTS for cellular Comunication",
+    "noInduk": "PR03059",
+    "company": "Istaka Karya (Persero), PT",
+    "rawValue": "EPC -20-Lain_lain : kontruksi",
     "reason": "Prefix tidak dikenali: \"EPC\""
-  },
-  {
-    "noInduk": "PR03075",
-    "company": "VERANDA",
-    "rawValue": "Furniture",
-    "reason": "Prefix tidak dikenali: \"Furniture\""
   },
   {
     "noInduk": "PR03053",
@@ -417,12 +441,6 @@
     "noInduk": "PR03054",
     "company": "Jaya Teknik Indonesia, PT",
     "rawValue": "EPC-20-Lain_lain : Kontraktor M/E, trading, service& maintenance",
-    "reason": "Prefix tidak dikenali: \"EPC\""
-  },
-  {
-    "noInduk": "PR03059",
-    "company": "Istaka Karya (Persero), PT",
-    "rawValue": "EPC -20-Lain_lain : kontruksi",
     "reason": "Prefix tidak dikenali: \"EPC\""
   },
   {
@@ -442,6 +460,18 @@
     "company": "Da Vinci, PT",
     "rawValue": "Kayu - Furniture",
     "reason": "Prefix tidak dikenali: \"Kayu\""
+  },
+  {
+    "noInduk": "PR03074",
+    "company": "Mega Tower Cakrawala, PT",
+    "rawValue": "EPC-Konraktor-BTS for cellular Comunication",
+    "reason": "Prefix tidak dikenali: \"EPC\""
+  },
+  {
+    "noInduk": "PR03075",
+    "company": "VERANDA",
+    "rawValue": "Furniture",
+    "reason": "Prefix tidak dikenali: \"Furniture\""
   },
   {
     "noInduk": "PR03076",
@@ -510,16 +540,16 @@
     "reason": "Prefix tidak dikenali: \"Plastik & Kemasan\""
   },
   {
-    "noInduk": "PR03169",
-    "company": "Mekar Unggul Sari, PT",
-    "rawValue": "20_Lain_lain : Wilayah - Obyek Wisata 'Taman Mekarsari'",
-    "reason": "Prefix tidak dikenali: \"20_Lain_lain\""
-  },
-  {
     "noInduk": "PR03172",
     "company": "Lucky Samudra Pratama, PT",
     "rawValue": "Perikanan",
     "reason": "Prefix tidak dikenali: \"Perikanan\""
+  },
+  {
+    "noInduk": "PR03169",
+    "company": "Mekar Unggul Sari, PT",
+    "rawValue": "20_Lain_lain : Wilayah - Obyek Wisata 'Taman Mekarsari'",
+    "reason": "Prefix tidak dikenali: \"20_Lain_lain\""
   },
   {
     "noInduk": "PR03192",
@@ -630,6 +660,12 @@
     "reason": "Prefix tidak dikenali: \"Distribusi\""
   },
   {
+    "noInduk": "PR17983",
+    "company": "Rupa Aestetika Teknologi Aktual, PT",
+    "rawValue": " Kesehatan Manusia",
+    "reason": "Prefix tidak dikenali: \"Kesehatan Manusia\""
+  },
+  {
     "noInduk": "PR03367",
     "company": "Kadujaya Perkasa, PT",
     "rawValue": "plastik-:",
@@ -708,16 +744,16 @@
     "reason": "Prefix tidak dikenali: \"Furniture\""
   },
   {
+    "noInduk": "PR17997",
+    "company": "Senyum Indah Berseri, PT",
+    "rawValue": " Kesehatan Manusia",
+    "reason": "Prefix tidak dikenali: \"Kesehatan Manusia\""
+  },
+  {
     "noInduk": "PR03613",
     "company": "Sanex Steel Indonesia, PT",
     "rawValue": "Pengolahan Baja:",
     "reason": "Prefix tidak dikenali: \"Pengolahan Baja\""
-  },
-  {
-    "noInduk": "PR03668",
-    "company": "Tri-Wall Indonesia, PT",
-    "rawValue": "PKC-Packaging-Carton Box",
-    "reason": "Prefix tidak dikenali: \"PKC\""
   },
   {
     "noInduk": "PR03660",
@@ -735,6 +771,12 @@
     "noInduk": "PR03666",
     "company": "Srikandi Cartinindo, PT",
     "rawValue": "PKC-Corrugated-Karton Box",
+    "reason": "Prefix tidak dikenali: \"PKC\""
+  },
+  {
+    "noInduk": "PR03668",
+    "company": "Tri-Wall Indonesia, PT",
+    "rawValue": "PKC-Packaging-Carton Box",
     "reason": "Prefix tidak dikenali: \"PKC\""
   },
   {
@@ -846,12 +888,6 @@
     "reason": "Prefix tidak dikenali: \"Die Casting & Plastic Injection\""
   },
   {
-    "noInduk": "PR03790",
-    "company": "East West Seed Indonesia, PT",
-    "rawValue": "Pertanian - Bibit",
-    "reason": "Prefix tidak dikenali: \"Pertanian\""
-  },
-  {
     "noInduk": "PR03734",
     "company": "Tekpak Indonesia, PT",
     "rawValue": "Plastik-- Plastic Strecth Film: air ",
@@ -874,12 +910,6 @@
     "company": "Sangyong Engineering & Construction Company Co., Ltd.",
     "rawValue": "EPC",
     "reason": "Prefix tidak dikenali: \"EPC\""
-  },
-  {
-    "noInduk": "PR03805",
-    "company": "Credit Up Industry Indonesia, PT",
-    "rawValue": "Crank Shaft",
-    "reason": "Prefix tidak dikenali: \"Crank Shaft\""
   },
   {
     "noInduk": "PR03756",
@@ -930,16 +960,34 @@
     "reason": "Prefix tidak dikenali: \"KK\""
   },
   {
+    "noInduk": "PR18018",
+    "company": "Sunflower Mediko Indonesia, PT",
+    "rawValue": " Kesehatan Manusia",
+    "reason": "Prefix tidak dikenali: \"Kesehatan Manusia\""
+  },
+  {
     "noInduk": "PR03788",
     "company": "Graha Multi Utama, PT ",
     "rawValue": "Fabrikasi - EO - Pameran 'Dyandra&Co\"",
     "reason": "Prefix tidak dikenali: \"Fabrikasi\""
   },
   {
+    "noInduk": "PR03790",
+    "company": "East West Seed Indonesia, PT",
+    "rawValue": "Pertanian - Bibit",
+    "reason": "Prefix tidak dikenali: \"Pertanian\""
+  },
+  {
     "noInduk": "PR03798",
     "company": "SMCC Utama Indonesia, PT",
     "rawValue": "EPC-20-Lain_lain : Kontraktor",
     "reason": "Prefix tidak dikenali: \"EPC\""
+  },
+  {
+    "noInduk": "PR03833",
+    "company": "Eung Sung Indonesia, PT",
+    "rawValue": "Printing",
+    "reason": "Prefix tidak dikenali: \"Printing\""
   },
   {
     "noInduk": "PR03800",
@@ -952,6 +1000,12 @@
     "company": "Berlei Indonesia, PT",
     "rawValue": "Garment - Underwear Garment:",
     "reason": "Prefix tidak dikenali: \"Garment\""
+  },
+  {
+    "noInduk": "PR03805",
+    "company": "Credit Up Industry Indonesia, PT",
+    "rawValue": "Crank Shaft",
+    "reason": "Prefix tidak dikenali: \"Crank Shaft\""
   },
   {
     "noInduk": "PR03809",
@@ -982,12 +1036,6 @@
     "company": "Burgmann Indonesia, PT",
     "rawValue": "Mechanical Seals Glans Packing, Expansions Slots:",
     "reason": "Prefix tidak dikenali: \"Mechanical Seals Glans Packing, Expansions Slots\""
-  },
-  {
-    "noInduk": "PR03833",
-    "company": "Eung Sung Indonesia, PT",
-    "rawValue": "Printing",
-    "reason": "Prefix tidak dikenali: \"Printing\""
   },
   {
     "noInduk": "PR03837",
@@ -1152,6 +1200,12 @@
     "reason": "Prefix tidak dikenali: \"EPC\""
   },
   {
+    "noInduk": "PR04302",
+    "company": "Era Variasi Intertika, PT",
+    "rawValue": "Plastik packaging",
+    "reason": "Prefix tidak dikenali: \"Plastik packaging\""
+  },
+  {
     "noInduk": "PR03989",
     "company": "Bromo Sakti, PT",
     "rawValue": "Penyamkan Kulit",
@@ -1272,6 +1326,12 @@
     "reason": "Prefix tidak dikenali: \"hotel\""
   },
   {
+    "noInduk": "PR18024",
+    "company": "Tamamlayici Tedavi, PT",
+    "rawValue": " Kesehatan Manusia",
+    "reason": "Prefix tidak dikenali: \"Kesehatan Manusia\""
+  },
+  {
     "noInduk": "PR04270",
     "company": "Omni Kemas industry, PT",
     "rawValue": "Plastik PVC:",
@@ -1288,12 +1348,6 @@
     "company": "Lamipak Primula Indonesia, PT",
     "rawValue": "Plastik & Kemasan:",
     "reason": "Prefix tidak dikenali: \"Plastik & Kemasan\""
-  },
-  {
-    "noInduk": "PR04302",
-    "company": "Era Variasi Intertika, PT",
-    "rawValue": "Plastik packaging",
-    "reason": "Prefix tidak dikenali: \"Plastik packaging\""
   },
   {
     "noInduk": "PR04462",
@@ -1386,12 +1440,6 @@
     "reason": "Prefix tidak dikenali: \"EPC\""
   },
   {
-    "noInduk": "PR04877",
-    "company": "Indopipe, PT",
-    "rawValue": "Plastik PVC-Pipa",
-    "reason": "Prefix tidak dikenali: \"Plastik PVC\""
-  },
-  {
     "noInduk": "PR04774",
     "company": "Quarta Intan Persada, PT",
     "rawValue": "20_Lain_lain : toko peralatan pemadam kebakaran",
@@ -1440,6 +1488,12 @@
     "reason": "Prefix tidak dikenali: \"Pertanian\""
   },
   {
+    "noInduk": "PR04866",
+    "company": "Rasco Rekayasa Fluida, PT",
+    "rawValue": "Bergerak di bidang Pengolahan Lumpur",
+    "reason": "Prefix tidak dikenali: \"Bergerak di bidang Pengolahan Lumpur\""
+  },
+  {
     "noInduk": "PR04845",
     "company": "Paesa Pasindo Engineering, PT",
     "rawValue": "EPC-20-Lain_lain : kontruksi",
@@ -1464,16 +1518,10 @@
     "reason": "Prefix tidak dikenali: \"EPC\""
   },
   {
-    "noInduk": "PR04866",
-    "company": "Rasco Rekayasa Fluida, PT",
-    "rawValue": "Bergerak di bidang Pengolahan Lumpur",
-    "reason": "Prefix tidak dikenali: \"Bergerak di bidang Pengolahan Lumpur\""
-  },
-  {
-    "noInduk": "PR18030",
-    "company": "The Master Steel Manufactory Jakpus, PT",
-    "rawValue": " Logam",
-    "reason": "Prefix tidak dikenali: \"Logam\""
+    "noInduk": "PR04877",
+    "company": "Indopipe, PT",
+    "rawValue": "Plastik PVC-Pipa",
+    "reason": "Prefix tidak dikenali: \"Plastik PVC\""
   },
   {
     "noInduk": "PR04881",
@@ -1578,16 +1626,16 @@
     "reason": "Prefix tidak dikenali: \"industri Chemical\""
   },
   {
-    "noInduk": "PR05242",
-    "company": "Agri Indomas, PT",
-    "rawValue": "petrokimia: Pupuk",
-    "reason": "Prefix tidak dikenali: \"petrokimia\""
-  },
-  {
     "noInduk": "PR05243",
     "company": "Pelayaran Nasional Indonesia (PELNI), PT - Divisi Keagenan",
     "rawValue": "Pelayaran - Kapal - Agen",
     "reason": "Prefix tidak dikenali: \"Pelayaran\""
+  },
+  {
+    "noInduk": "PR05242",
+    "company": "Agri Indomas, PT",
+    "rawValue": "petrokimia: Pupuk",
+    "reason": "Prefix tidak dikenali: \"petrokimia\""
   },
   {
     "noInduk": "PR05245",
@@ -1626,16 +1674,16 @@
     "reason": "Prefix tidak dikenali: \"EPC\""
   },
   {
-    "noInduk": "PR05621",
-    "company": "Samsat Balikpapan",
-    "rawValue": "Pemerintah - Pelayanan -",
-    "reason": "Prefix tidak dikenali: \"Pemerintah\""
-  },
-  {
     "noInduk": "PR05441",
     "company": "Bentonit Alam Indonesia, PT",
     "rawValue": "Industrial Equipment & Supplies:",
     "reason": "Prefix tidak dikenali: \"Industrial Equipment & Supplies\""
+  },
+  {
+    "noInduk": "PR05621",
+    "company": "Samsat Balikpapan",
+    "rawValue": "Pemerintah - Pelayanan -",
+    "reason": "Prefix tidak dikenali: \"Pemerintah\""
   },
   {
     "noInduk": "PR05630",
@@ -1692,15 +1740,21 @@
     "reason": "Prefix tidak dikenali: \"EPC\""
   },
   {
-    "noInduk": "PR05849",
-    "company": "Teknindo Geosistem Unggul, PT",
-    "rawValue": "EPC-20-Lain_lain : kontruksi--Geosynthetics-menangani Drainase 22-Laboratori",
-    "reason": "Prefix tidak dikenali: \"EPC\""
-  },
-  {
     "noInduk": "PR05907",
     "company": "Dalle Engineering Const, PT",
     "rawValue": "EPC-engineering, Procurement & Contruction",
+    "reason": "Prefix tidak dikenali: \"EPC\""
+  },
+  {
+    "noInduk": "PR05908",
+    "company": "Dalle Operation Services, PT",
+    "rawValue": "maintenance, Operation & Servis",
+    "reason": "Prefix tidak dikenali: \"maintenance, Operation & Servis\""
+  },
+  {
+    "noInduk": "PR05849",
+    "company": "Teknindo Geosistem Unggul, PT",
+    "rawValue": "EPC-20-Lain_lain : kontruksi--Geosynthetics-menangani Drainase 22-Laboratori",
     "reason": "Prefix tidak dikenali: \"EPC\""
   },
   {
@@ -1732,12 +1786,6 @@
     "company": "Sinar Utama Nusantara, PT",
     "rawValue": "plastik PVC - pipa paralon \"Denya\"",
     "reason": "Prefix tidak dikenali: \"plastik PVC\""
-  },
-  {
-    "noInduk": "PR05908",
-    "company": "Dalle Operation Services, PT",
-    "rawValue": "maintenance, Operation & Servis",
-    "reason": "Prefix tidak dikenali: \"maintenance, Operation & Servis\""
   },
   {
     "noInduk": "PR05875",
@@ -2064,12 +2112,6 @@
     "reason": "Prefix tidak dikenali: \"EPC\""
   },
   {
-    "noInduk": "PR17813",
-    "company": "Amban Puro Jaya, PT",
-    "rawValue": "kesehatan",
-    "reason": "Prefix tidak dikenali: \"kesehatan\""
-  },
-  {
     "noInduk": "PR07509",
     "company": "Pelayaran Nelly Dwi Putri, PT - Kantor Pusat",
     "rawValue": "Kelautan - Pelayaran - Kapal:",
@@ -2232,10 +2274,10 @@
     "reason": "Prefix tidak dikenali: \"EPC\""
   },
   {
-    "noInduk": "PR17815",
-    "company": "Austindo Nusantara Jaya HealthCare, PT",
-    "rawValue": "ho kesehatan",
-    "reason": "Prefix tidak dikenali: \"ho kesehatan\""
+    "noInduk": "PR17822",
+    "company": "Dirgaputra Ekapratama, PT",
+    "rawValue": " Perdagangan dan Jasa",
+    "reason": "Prefix tidak dikenali: \"Perdagangan dan Jasa\""
   },
   {
     "noInduk": "PR06813",
@@ -2346,6 +2388,12 @@
     "reason": "Prefix tidak dikenali: \"produksi alat2 mesin air\""
   },
   {
+    "noInduk": "PR07004",
+    "company": "Sumber Aneka Karya Abadi, PT",
+    "rawValue": "alat 22-Laboratori: Laboratorium",
+    "reason": "Prefix tidak dikenali: \"alat 22\""
+  },
+  {
     "noInduk": "PR06975",
     "company": "Dunggio Drilling, PT",
     "rawValue": "Drilling",
@@ -2386,12 +2434,6 @@
     "company": "Cahaya Jakarta, PT",
     "rawValue": "printing",
     "reason": "Prefix tidak dikenali: \"printing\""
-  },
-  {
-    "noInduk": "PR07004",
-    "company": "Sumber Aneka Karya Abadi, PT",
-    "rawValue": "alat 22-Laboratori: Laboratorium",
-    "reason": "Prefix tidak dikenali: \"alat 22\""
   },
   {
     "noInduk": "PR07008",
@@ -2436,16 +2478,22 @@
     "reason": "Prefix tidak dikenali: \"kusen PVC\""
   },
   {
+    "noInduk": "PR07110",
+    "company": "Surya Sukmana Leathers, PT",
+    "rawValue": "Kulit - Penyamakan",
+    "reason": "Prefix tidak dikenali: \"Kulit\""
+  },
+  {
     "noInduk": "PR07111",
     "company": "Rachbini Leather, PT",
     "rawValue": "Kulit - Penyamakan:",
     "reason": "Prefix tidak dikenali: \"Kulit\""
   },
   {
-    "noInduk": "PR07110",
-    "company": "Surya Sukmana Leathers, PT",
-    "rawValue": "Kulit - Penyamakan",
-    "reason": "Prefix tidak dikenali: \"Kulit\""
+    "noInduk": "PR17832",
+    "company": "Ever Chemical Indonesia, PT",
+    "rawValue": " Migas Distribusi",
+    "reason": "Prefix tidak dikenali: \"Migas Distribusi\""
   },
   {
     "noInduk": "PR07145",
@@ -2530,6 +2578,12 @@
     "company": "The Oberoi Hotel Bali",
     "rawValue": "Hotel:",
     "reason": "Prefix tidak dikenali: \"Hotel\""
+  },
+  {
+    "noInduk": "PR17855",
+    "company": "Solusi Bangun Beton, PT - Cabang Pulogadung",
+    "rawValue": " Beton",
+    "reason": "Prefix tidak dikenali: \"Beton\""
   },
   {
     "noInduk": "PR07179",
@@ -2652,6 +2706,12 @@
     "reason": "Prefix tidak dikenali: \"Hotel\""
   },
   {
+    "noInduk": "PR07378",
+    "company": "Inti Baru Sejati, PT",
+    "rawValue": "Kopi",
+    "reason": "Prefix tidak dikenali: \"Kopi\""
+  },
+  {
     "noInduk": "PR07281",
     "company": "Patriot Cinta Nusantara, PT",
     "rawValue": "EPC:",
@@ -2674,12 +2734,6 @@
     "company": "Indorama Polyester Industries Indonesia, PT",
     "rawValue": "Polyester:",
     "reason": "Prefix tidak dikenali: \"Polyester\""
-  },
-  {
-    "noInduk": "PR07364",
-    "company": "Hotel Santika Bandung",
-    "rawValue": "Hotel:",
-    "reason": "Prefix tidak dikenali: \"Hotel\""
   },
   {
     "noInduk": "PR07357",
@@ -2724,6 +2778,12 @@
     "reason": "Prefix tidak dikenali: \"Hotel\""
   },
   {
+    "noInduk": "PR07364",
+    "company": "Hotel Santika Bandung",
+    "rawValue": "Hotel:",
+    "reason": "Prefix tidak dikenali: \"Hotel\""
+  },
+  {
     "noInduk": "PR07366",
     "company": "Hotel Santika Balikpapan",
     "rawValue": "hotel:",
@@ -2746,12 +2806,6 @@
     "company": "Hotel Santika BSD - Tangerang",
     "rawValue": "Hotel:",
     "reason": "Prefix tidak dikenali: \"Hotel\""
-  },
-  {
-    "noInduk": "PR07378",
-    "company": "Inti Baru Sejati, PT",
-    "rawValue": "Kopi",
-    "reason": "Prefix tidak dikenali: \"Kopi\""
   },
   {
     "noInduk": "PR07387",
@@ -2802,16 +2856,22 @@
     "reason": "Prefix tidak dikenali: \"EPC\""
   },
   {
-    "noInduk": "PR17818",
-    "company": "Daya Prestasi Gemilang, PT",
-    "rawValue": " Klinik Swasta",
-    "reason": "Prefix tidak dikenali: \"Klinik Swasta\""
+    "noInduk": "PR17868",
+    "company": "Gemilang Utama Nusantara, PT",
+    "rawValue": " Konstruksi",
+    "reason": "Prefix tidak dikenali: \"Konstruksi\""
   },
   {
-    "noInduk": "PR17866",
-    "company": "Gagas Daraka Muntuni Cakra, PT",
-    "rawValue": " Kesehatan Manusia",
-    "reason": "Prefix tidak dikenali: \"Kesehatan Manusia\""
+    "noInduk": "PR17875",
+    "company": "Gretika Founindo, PT",
+    "rawValue": " Logam",
+    "reason": "Prefix tidak dikenali: \"Logam\""
+  },
+  {
+    "noInduk": "PR17887",
+    "company": "Holistran Jaya Perkasa, PT",
+    "rawValue": " Transporter",
+    "reason": "Prefix tidak dikenali: \"Transporter\""
   },
   {
     "noInduk": "PR07467",
@@ -2832,10 +2892,10 @@
     "reason": "Prefix tidak dikenali: \"Infrastruktur\""
   },
   {
-    "noInduk": "PR17901",
-    "company": "JAAC Indonesia Medikarsa, PT",
-    "rawValue": " Kesehatan Manusia",
-    "reason": "Prefix tidak dikenali: \"Kesehatan Manusia\""
+    "noInduk": "PR17893",
+    "company": "Indec Diagnostics, PT",
+    "rawValue": " Peralatan Kedokteran",
+    "reason": "Prefix tidak dikenali: \"Peralatan Kedokteran\""
   },
   {
     "noInduk": "PR07499",
@@ -2856,10 +2916,10 @@
     "reason": "Prefix tidak dikenali: \"Aneka\""
   },
   {
-    "noInduk": "PR17924",
-    "company": "Lautan Sulfamat Lestari, PT",
-    "rawValue": " Kimia",
-    "reason": "Prefix tidak dikenali: \"Kimia\""
+    "noInduk": "PR17903",
+    "company": "Jakarta Marcon Logamindo, PT",
+    "rawValue": " Logam",
+    "reason": "Prefix tidak dikenali: \"Logam\""
   },
   {
     "noInduk": "PR07535",
@@ -2878,6 +2938,12 @@
     "company": "Mandiri International, PT ( Alamat Tidak Jelas)",
     "rawValue": " Metal :industri alumunium ",
     "reason": "Prefix tidak dikenali: \"Metal\""
+  },
+  {
+    "noInduk": "PR17924",
+    "company": "Lautan Sulfamat Lestari, PT",
+    "rawValue": " Kimia",
+    "reason": "Prefix tidak dikenali: \"Kimia\""
   },
   {
     "noInduk": "PR07581",
@@ -3492,12 +3558,6 @@
     "reason": "Prefix tidak dikenali: \"Logam\""
   },
   {
-    "noInduk": "PR17936",
-    "company": "Mentari Trans Nusantara, PT",
-    "rawValue": " Transporter",
-    "reason": "Prefix tidak dikenali: \"Transporter\""
-  },
-  {
     "noInduk": "PR08932",
     "company": "Mag Indonesia Citra, PT",
     "rawValue": "Assembly electric:",
@@ -3532,12 +3592,6 @@
     "company": "Indonesia TRC Industry, PT",
     "rawValue": "Roll Rubber,Plate:",
     "reason": "Prefix tidak dikenali: \"Roll Rubber,Plate\""
-  },
-  {
-    "noInduk": "PR17941",
-    "company": "Multibuana Cipta Sejahtera, PT",
-    "rawValue": " Farmasi",
-    "reason": "Prefix tidak dikenali: \"Farmasi\""
   },
   {
     "noInduk": "PR08997",
@@ -3582,10 +3636,10 @@
     "reason": "Prefix tidak dikenali: \"EPC\""
   },
   {
-    "noInduk": "PR17954",
-    "company": "Nusantararindu Abadi Pesona Jakarta, PT",
-    "rawValue": " Pengumpulan Limbah dan Sampah",
-    "reason": "Prefix tidak dikenali: \"Pengumpulan Limbah dan Sampah\""
+    "noInduk": "PR17936",
+    "company": "Mentari Trans Nusantara, PT",
+    "rawValue": " Transporter",
+    "reason": "Prefix tidak dikenali: \"Transporter\""
   },
   {
     "noInduk": "PR09032",
@@ -3750,10 +3804,10 @@
     "reason": "Prefix tidak dikenali: \"Real Estate\""
   },
   {
-    "noInduk": "PR17970",
-    "company": "Pulogadung Tempajaya, PT",
-    "rawValue": " Otomotif",
-    "reason": "Prefix tidak dikenali: \"Otomotif\""
+    "noInduk": "PR17941",
+    "company": "Multibuana Cipta Sejahtera, PT",
+    "rawValue": " Farmasi",
+    "reason": "Prefix tidak dikenali: \"Farmasi\""
   },
   {
     "noInduk": "PR09179",
@@ -3834,10 +3888,10 @@
     "reason": "Prefix tidak dikenali: \"HO\""
   },
   {
-    "noInduk": "PR17971",
-    "company": "Putra Madu Segara, PT",
-    "rawValue": " Pengumpul LB3",
-    "reason": "Prefix tidak dikenali: \"Pengumpul LB3\""
+    "noInduk": "PR17954",
+    "company": "Nusantararindu Abadi Pesona Jakarta, PT",
+    "rawValue": " Pengumpulan Limbah dan Sampah",
+    "reason": "Prefix tidak dikenali: \"Pengumpulan Limbah dan Sampah\""
   },
   {
     "noInduk": "PR09270",
@@ -3876,10 +3930,10 @@
     "reason": "Prefix tidak dikenali: \"Printing\""
   },
   {
-    "noInduk": "PR17972",
-    "company": "Rajawali Brawijaya, PT",
-    "rawValue": " Pengelolaan dan Pembuangan Air Limbah Berbahaya",
-    "reason": "Prefix tidak dikenali: \"Pengelolaan dan Pembuangan Air Limbah Berbahaya\""
+    "noInduk": "PR17970",
+    "company": "Pulogadung Tempajaya, PT",
+    "rawValue": " Otomotif",
+    "reason": "Prefix tidak dikenali: \"Otomotif\""
   },
   {
     "noInduk": "PR09361",
@@ -3894,6 +3948,12 @@
     "reason": "Prefix tidak dikenali: \"security\""
   },
   {
+    "noInduk": "PR17971",
+    "company": "Putra Madu Segara, PT",
+    "rawValue": " Pengumpul LB3",
+    "reason": "Prefix tidak dikenali: \"Pengumpul LB3\""
+  },
+  {
     "noInduk": "PR09516",
     "company": "Asosiasi Pulp dan Kertas Indonesia (APKI) ",
     "rawValue": "Asosiasi - Pulp & Kertas:Asosiasi Pulp dan Kertas (di Indonesia ada 82 Pabrik kertas, 61 telah menerapkanteknologi ramah lingkungan)",
@@ -3906,10 +3966,10 @@
     "reason": "Prefix tidak dikenali: \"Produksi Susu\""
   },
   {
-    "noInduk": "PR17985",
-    "company": "Saka Jaya Cemerlang, PT",
-    "rawValue": " Pengumpulan Air Limbah Berbahaya",
-    "reason": "Prefix tidak dikenali: \"Pengumpulan Air Limbah Berbahaya\""
+    "noInduk": "PR17972",
+    "company": "Rajawali Brawijaya, PT",
+    "rawValue": " Pengelolaan dan Pembuangan Air Limbah Berbahaya",
+    "reason": "Prefix tidak dikenali: \"Pengelolaan dan Pembuangan Air Limbah Berbahaya\""
   },
   {
     "noInduk": "PR09636",
@@ -3928,18 +3988,6 @@
     "company": "Cemara Semitama, PT",
     "rawValue": "engineering, procurement and construction",
     "reason": "Prefix tidak dikenali: \"engineering, procurement and construction\""
-  },
-  {
-    "noInduk": "PR18042",
-    "company": "Trisaka Utama Transport, PT",
-    "rawValue": " Transporter",
-    "reason": "Prefix tidak dikenali: \"Transporter\""
-  },
-  {
-    "noInduk": "PR18052",
-    "company": "Utamakan Usaha Aku, PT",
-    "rawValue": " Pengolahan LB3",
-    "reason": "Prefix tidak dikenali: \"Pengolahan LB3\""
   },
   {
     "noInduk": "PR10172",
@@ -3984,10 +4032,10 @@
     "reason": "Prefix tidak dikenali: \"General Printer Adhesive Label Specialist\""
   },
   {
-    "noInduk": "PR18056",
-    "company": "Wahana Jaya Logistik, PT",
-    "rawValue": " Transporter",
-    "reason": "Prefix tidak dikenali: \"Transporter\""
+    "noInduk": "PR17985",
+    "company": "Saka Jaya Cemerlang, PT",
+    "rawValue": " Pengumpulan Air Limbah Berbahaya",
+    "reason": "Prefix tidak dikenali: \"Pengumpulan Air Limbah Berbahaya\""
   },
   {
     "noInduk": "PR10345",
@@ -4006,18 +4054,6 @@
     "company": "Natura Aroma Perisa, PT",
     "rawValue": "Pengolahan rempah:",
     "reason": "Prefix tidak dikenali: \"Pengolahan rempah\""
-  },
-  {
-    "noInduk": "RS02452",
-    "company": "RSU Columbia Asia Semarang",
-    "rawValue": "Skal B",
-    "reason": "Prefix tidak dikenali: \"Skal B\""
-  },
-  {
-    "noInduk": "RS02453",
-    "company": "RSU Bhayangkara Kediri",
-    "rawValue": "Skala B",
-    "reason": "Prefix tidak dikenali: \"Skala B\""
   },
   {
     "noInduk": "RS02445",
@@ -4059,6 +4095,18 @@
     "noInduk": "RS02451",
     "company": "RS Murni Teguh Sudirman",
     "rawValue": "Skala B:",
+    "reason": "Prefix tidak dikenali: \"Skala B\""
+  },
+  {
+    "noInduk": "RS02452",
+    "company": "RSU Columbia Asia Semarang",
+    "rawValue": "Skal B",
+    "reason": "Prefix tidak dikenali: \"Skal B\""
+  },
+  {
+    "noInduk": "RS02453",
+    "company": "RSU Bhayangkara Kediri",
+    "rawValue": "Skala B",
     "reason": "Prefix tidak dikenali: \"Skala B\""
   },
   {
@@ -4128,16 +4176,10 @@
     "reason": "Prefix tidak dikenali: \"Elektronik\""
   },
   {
-    "noInduk": "PR15473",
-    "company": "Pertamina Power Indonesia, PT - PLTBg Sei Mangkei",
-    "rawValue": "Energi PLTBg",
-    "reason": "Prefix tidak dikenali: \"Energi PLTBg\""
-  },
-  {
-    "noInduk": "PR14804",
-    "company": "JVC Kenwood Electronics Indonesia, PT",
-    "rawValue": "Elektronik:",
-    "reason": "Prefix tidak dikenali: \"Elektronik\""
+    "noInduk": "PR15834",
+    "company": "Rezeki Perkasa Sejahtera Lestari, PT",
+    "rawValue": "Pembangkit Listrik",
+    "reason": "Prefix tidak dikenali: \"Pembangkit Listrik\""
   },
   {
     "noInduk": "PR13348",
@@ -4158,16 +4200,16 @@
     "reason": "Prefix tidak dikenali: \"Karet\""
   },
   {
-    "noInduk": "PR13512",
-    "company": "Anabatic Technologies Tbk, PT - Kantor Pusat",
-    "rawValue": "Jasa dan Konsultan TI:",
-    "reason": "Prefix tidak dikenali: \"Jasa dan Konsultan TI\""
-  },
-  {
     "noInduk": "PR13508",
     "company": "Autopedia Sukses Lestari Tbk, PT - Kantor Pusat",
     "rawValue": "Perdagangan Ritel:",
     "reason": "Prefix tidak dikenali: \"Perdagangan Ritel\""
+  },
+  {
+    "noInduk": "PR13512",
+    "company": "Anabatic Technologies Tbk, PT - Kantor Pusat",
+    "rawValue": "Jasa dan Konsultan TI:",
+    "reason": "Prefix tidak dikenali: \"Jasa dan Konsultan TI\""
   },
   {
     "noInduk": "PR13524",
@@ -4186,6 +4228,18 @@
     "company": "Indoplast Perkasa Purnama, PT",
     "rawValue": " Plastik",
     "reason": "Prefix tidak dikenali: \"Plastik\""
+  },
+  {
+    "noInduk": "PR17900",
+    "company": "Inti Polymetal, PT",
+    "rawValue": " Otomotif",
+    "reason": "Prefix tidak dikenali: \"Otomotif\""
+  },
+  {
+    "noInduk": "PR14723",
+    "company": "Bintan Alumina Industrial Park , PT",
+    "rawValue": "Smelter:",
+    "reason": "Prefix tidak dikenali: \"Smelter\""
   },
   {
     "noInduk": "PR13930",
@@ -4252,12 +4306,6 @@
     "company": "Bagelen Raharja Sejahtera , PT",
     "rawValue": "Perdagangan Besar Rokok Dan Tembakau:",
     "reason": "Prefix tidak dikenali: \"Perdagangan Besar Rokok Dan Tembakau\""
-  },
-  {
-    "noInduk": "PR17900",
-    "company": "Inti Polymetal, PT",
-    "rawValue": " Otomotif",
-    "reason": "Prefix tidak dikenali: \"Otomotif\""
   },
   {
     "noInduk": "PR13987",
@@ -4616,7 +4664,7 @@
   {
     "noInduk": "PR14361",
     "company": "Yamaha Indonesia Motor Manufacturing, PT - Semarang",
-    "rawValue": "Otomotif:",
+    "rawValue": "Otomotif:Dealer - 3S (Sales - Sevice - Spartpart) dan berperan pengelola untuk 1 Provinsi",
     "reason": "Prefix tidak dikenali: \"Otomotif\""
   },
   {
@@ -4624,12 +4672,6 @@
     "company": "Andahanesa Abadi , PT",
     "rawValue": "Kimia:",
     "reason": "Prefix tidak dikenali: \"Kimia\""
-  },
-  {
-    "noInduk": "PR14723",
-    "company": "Bintan Alumina Industrial Park , PT",
-    "rawValue": "Smelter:",
-    "reason": "Prefix tidak dikenali: \"Smelter\""
   },
   {
     "noInduk": "PR14748",
@@ -4642,6 +4684,12 @@
     "company": "Hoga Reksa Garment , PT",
     "rawValue": "Industri Garment:",
     "reason": "Prefix tidak dikenali: \"Industri Garment\""
+  },
+  {
+    "noInduk": "PR14804",
+    "company": "JVC Kenwood Electronics Indonesia, PT",
+    "rawValue": "Elektronik:",
+    "reason": "Prefix tidak dikenali: \"Elektronik\""
   },
   {
     "noInduk": "PR14808",
@@ -4692,12 +4740,6 @@
     "reason": "Prefix tidak dikenali: \"Smelter Nikel\""
   },
   {
-    "noInduk": "PR15448",
-    "company": "Meulaboh Power Generation, PT",
-    "rawValue": "Energi PLTU",
-    "reason": "Prefix tidak dikenali: \"Energi PLTU\""
-  },
-  {
     "noInduk": "PR15446",
     "company": "PLN Indonesia Power, PT - Sektor Pembangkitan Nagan Raya Pusat Listrik Cot Trueng",
     "rawValue": "Ketenagalistrikan",
@@ -4708,6 +4750,12 @@
     "company": "Budi Starch & Sweetener, PT - Muara Sungkai",
     "rawValue": "Penggilingan Padi-Padian:",
     "reason": "Prefix tidak dikenali: \"Penggilingan Padi\""
+  },
+  {
+    "noInduk": "PR15448",
+    "company": "Meulaboh Power Generation, PT",
+    "rawValue": "Energi PLTU",
+    "reason": "Prefix tidak dikenali: \"Energi PLTU\""
   },
   {
     "noInduk": "PR15452",
@@ -4780,6 +4828,12 @@
     "company": "Tirtayana Permai Lestari, PT",
     "rawValue": "Beton Siap Pakai:",
     "reason": "Prefix tidak dikenali: \"Beton Siap Pakai\""
+  },
+  {
+    "noInduk": "PR15473",
+    "company": "Pertamina Power Indonesia, PT - PLTBg Sei Mangkei",
+    "rawValue": "Energi PLTBg",
+    "reason": "Prefix tidak dikenali: \"Energi PLTBg\""
   },
   {
     "noInduk": "PR15474",
@@ -4980,6 +5034,12 @@
     "reason": "Prefix tidak dikenali: \"Resin Sintetis\""
   },
   {
+    "noInduk": "PR15694",
+    "company": "Sumi Win Mukti, PT",
+    "rawValue": "Peleburan Logam",
+    "reason": "Prefix tidak dikenali: \"Peleburan Logam\""
+  },
+  {
     "noInduk": "PR15604",
     "company": "Indonesia Stanley Electric, PT -  Cikupa",
     "rawValue": "Peralatan penerangan:",
@@ -4990,12 +5050,6 @@
     "company": "Mitra Bangun Cemerlang, PT",
     "rawValue": "Daur Ulang Bukan Logam",
     "reason": "Prefix tidak dikenali: \"Daur Ulang Bukan Logam\""
-  },
-  {
-    "noInduk": "PR15812",
-    "company": "PLN Indonesia Power, PT - UPDK Singkawang, PLTD Sawai Baru",
-    "rawValue": "Ketenagalistrikan",
-    "reason": "Prefix tidak dikenali: \"Ketenagalistrikan\""
   },
   {
     "noInduk": "PR15606",
@@ -5256,18 +5310,6 @@
     "reason": "Prefix tidak dikenali: \"Industri Kimia\""
   },
   {
-    "noInduk": "PR15694",
-    "company": "Sumi Win Mukti, PT",
-    "rawValue": "Peleburan Logam",
-    "reason": "Prefix tidak dikenali: \"Peleburan Logam\""
-  },
-  {
-    "noInduk": "PR17940",
-    "company": "Motherson Yachiyo Trimitra Automotive Systems, PT",
-    "rawValue": "Otomotif",
-    "reason": "Prefix tidak dikenali: \"Otomotif\""
-  },
-  {
     "noInduk": "PR15696",
     "company": "Dong Lim Chemical, PT",
     "rawValue": "Industri Kimia Dasar Organik Yang Menghasilkan Bahan Kimia Khusus:",
@@ -5404,12 +5446,6 @@
     "company": "Sinar Agung Selalu Sukses, PT",
     "rawValue": "Peleburan Logam",
     "reason": "Prefix tidak dikenali: \"Peleburan Logam\""
-  },
-  {
-    "noInduk": "PR15729",
-    "company": "Albisindo Timber, PT",
-    "rawValue": "Industri Pengolahan Kayu:",
-    "reason": "Prefix tidak dikenali: \"Industri Pengolahan Kayu\""
   },
   {
     "noInduk": "PR15730",
@@ -5724,6 +5760,12 @@
     "reason": "Prefix tidak dikenali: \"Usaha Kehutanan Lainnya\""
   },
   {
+    "noInduk": "PR15812",
+    "company": "PLN Indonesia Power, PT - UPDK Singkawang, PLTD Sawai Baru",
+    "rawValue": "Ketenagalistrikan",
+    "reason": "Prefix tidak dikenali: \"Ketenagalistrikan\""
+  },
+  {
     "noInduk": "PR15815",
     "company": "Buana Megatama Jaya, PT",
     "rawValue": "PBPH/IUPHHK-HT:",
@@ -5752,12 +5794,6 @@
     "company": "Gambaru Selaras Alam, PT",
     "rawValue": "PBPH/IUPHHK-HT",
     "reason": "Prefix tidak dikenali: \"PBPH/IUPHHK\""
-  },
-  {
-    "noInduk": "PR15834",
-    "company": "Rezeki Perkasa Sejahtera Lestari, PT",
-    "rawValue": "Pembangkit Listrik",
-    "reason": "Prefix tidak dikenali: \"Pembangkit Listrik\""
   },
   {
     "noInduk": "PR15851",
@@ -5826,10 +5862,10 @@
     "reason": "Prefix tidak dikenali: \"Energi Biogas\""
   },
   {
-    "noInduk": "PR15942",
-    "company": "Ricky Pratama Sejahtera, PT - Manado",
-    "rawValue": "Pengumpulan Limbah dan Sampah",
-    "reason": "Prefix tidak dikenali: \"Pengumpulan Limbah dan Sampah\""
+    "noInduk": "PR17940",
+    "company": "Motherson Yachiyo Trimitra Automotive Systems, PT",
+    "rawValue": "Otomotif",
+    "reason": "Prefix tidak dikenali: \"Otomotif\""
   },
   {
     "noInduk": "PR15911",
@@ -5892,6 +5928,12 @@
     "reason": "Prefix tidak dikenali: \"Peternakan\""
   },
   {
+    "noInduk": "PR15942",
+    "company": "Ricky Pratama Sejahtera, PT - Manado",
+    "rawValue": "Pengumpulan Limbah dan Sampah",
+    "reason": "Prefix tidak dikenali: \"Pengumpulan Limbah dan Sampah\""
+  },
+  {
     "noInduk": "PR15943",
     "company": "Sagraha Satya Sawahita, PT - Minahasa Utara",
     "rawValue": "Pengumpul Limbah B3",
@@ -5928,12 +5970,6 @@
     "reason": "Prefix tidak dikenali: \"Penangkapan Pisces/Ikan\""
   },
   {
-    "noInduk": "PR15956",
-    "company": "Sinergi Raya Utama, PT",
-    "rawValue": "Ketenagalistrikan",
-    "reason": "Prefix tidak dikenali: \"Ketenagalistrikan\""
-  },
-  {
     "noInduk": "PR15958",
     "company": "PLN Indonesia Power, PT - UPDK Gorontalo Unit PLTU Ampana",
     "rawValue": "Energi PLTU",
@@ -5962,12 +5998,6 @@
     "company": "PP London Sumatra Indonesia Tbk, PT - Palangisang Crumb",
     "rawValue": "Pengolahan Karet",
     "reason": "Prefix tidak dikenali: \"Pengolahan Karet\""
-  },
-  {
-    "noInduk": "PR15966",
-    "company": "Sumber Graha Sejahtera, PT - Luwu",
-    "rawValue": "Industri Pengolahan Kayu:",
-    "reason": "Prefix tidak dikenali: \"Industri Pengolahan Kayu\""
   },
   {
     "noInduk": "PR15983",
@@ -6036,6 +6066,12 @@
     "reason": "Prefix tidak dikenali: \"engineering & kontraktor sistem gedung,\""
   },
   {
+    "noInduk": "PR18007",
+    "company": "Sinpa Peruri Securink, PT",
+    "rawValue": " Kimia",
+    "reason": "Prefix tidak dikenali: \"Kimia\""
+  },
+  {
     "noInduk": "PR17399",
     "company": "Sumber Bunga Sawit Lestari, PT",
     "rawValue": "Pengelolaan minyak kelapa sawit",
@@ -6084,16 +6120,16 @@
     "reason": "Prefix tidak dikenali: \"Rokok\""
   },
   {
-    "noInduk": "PR18007",
-    "company": "Sinpa Peruri Securink, PT",
-    "rawValue": " Kimia",
-    "reason": "Prefix tidak dikenali: \"Kimia\""
-  },
-  {
     "noInduk": "PR18013",
     "company": "Sugura Indonesia, PT",
     "rawValue": " Otomotif",
     "reason": "Prefix tidak dikenali: \"Otomotif\""
+  },
+  {
+    "noInduk": "PR18035",
+    "company": "Tirtobumi Adyatunggal, PT",
+    "rawValue": " Penggalian Batu, Pasir dan Tanah Liat Lainnya",
+    "reason": "Prefix tidak dikenali: \"Penggalian Batu, Pasir dan Tanah Liat Lainnya\""
   },
   {
     "noInduk": "PR17592",
@@ -6106,6 +6142,12 @@
     "company": "Sekawan Kontrindo, PT",
     "rawValue": "Kontruksi:",
     "reason": "Prefix tidak dikenali: \"Kontruksi\""
+  },
+  {
+    "noInduk": "PR18042",
+    "company": "Trisaka Utama Transport, PT",
+    "rawValue": " Transporter",
+    "reason": "Prefix tidak dikenali: \"Transporter\""
   },
   {
     "noInduk": "PR17607",
@@ -6136,30 +6178,6 @@
     "company": "Unipack Plasindo, PT",
     "rawValue": "Pvc:",
     "reason": "Prefix tidak dikenali: \"Pvc\""
-  },
-  {
-    "noInduk": "PR18035",
-    "company": "Tirtobumi Adyatunggal, PT",
-    "rawValue": " Penggalian Batu, Pasir dan Tanah Liat Lainnya",
-    "reason": "Prefix tidak dikenali: \"Penggalian Batu, Pasir dan Tanah Liat Lainnya\""
-  },
-  {
-    "noInduk": "PR17814",
-    "company": "Apartemen Permata Eksekutif",
-    "rawValue": " Apartemen",
-    "reason": "Prefix tidak dikenali: \"Apartemen\""
-  },
-  {
-    "noInduk": "PR17831",
-    "company": "Era Caring Indonesia, PT",
-    "rawValue": " Kimia",
-    "reason": "Prefix tidak dikenali: \"Kimia\""
-  },
-  {
-    "noInduk": "PR17856",
-    "company": "Styrindo Mono Indonesia, PT - Slipi",
-    "rawValue": " Kimia",
-    "reason": "Prefix tidak dikenali: \"Kimia\""
   },
   {
     "noInduk": "PR17912",
@@ -6198,6 +6216,42 @@
     "reason": "Prefix tidak dikenali: \"Farmasi\""
   },
   {
+    "noInduk": "PR18030",
+    "company": "The Master Steel Manufactory Jakpus, PT",
+    "rawValue": " Logam",
+    "reason": "Prefix tidak dikenali: \"Logam\""
+  },
+  {
+    "noInduk": "PR17813",
+    "company": "Amban Puro Jaya, PT",
+    "rawValue": "kesehatan",
+    "reason": "Prefix tidak dikenali: \"kesehatan\""
+  },
+  {
+    "noInduk": "PR17815",
+    "company": "Austindo Nusantara Jaya HealthCare, PT",
+    "rawValue": "ho kesehatan",
+    "reason": "Prefix tidak dikenali: \"ho kesehatan\""
+  },
+  {
+    "noInduk": "PR17818",
+    "company": "Daya Prestasi Gemilang, PT",
+    "rawValue": " Klinik Swasta",
+    "reason": "Prefix tidak dikenali: \"Klinik Swasta\""
+  },
+  {
+    "noInduk": "PR17866",
+    "company": "Gagas Daraka Muntuni Cakra, PT",
+    "rawValue": " Kesehatan Manusia",
+    "reason": "Prefix tidak dikenali: \"Kesehatan Manusia\""
+  },
+  {
+    "noInduk": "PR17901",
+    "company": "JAAC Indonesia Medikarsa, PT",
+    "rawValue": " Kesehatan Manusia",
+    "reason": "Prefix tidak dikenali: \"Kesehatan Manusia\""
+  },
+  {
     "noInduk": "PR17935",
     "company": "Megatama Adikarya, PT",
     "rawValue": " Kesehatan Manusia",
@@ -6214,78 +6268,6 @@
     "company": "Royal Rejeki Abadi, PT",
     "rawValue": " Kesehatan Manusia",
     "reason": "Prefix tidak dikenali: \"Kesehatan Manusia\""
-  },
-  {
-    "noInduk": "PR17983",
-    "company": "Rupa Aestetika Teknologi Aktual, PT",
-    "rawValue": " Kesehatan Manusia",
-    "reason": "Prefix tidak dikenali: \"Kesehatan Manusia\""
-  },
-  {
-    "noInduk": "PR17997",
-    "company": "Senyum Indah Berseri, PT",
-    "rawValue": " Kesehatan Manusia",
-    "reason": "Prefix tidak dikenali: \"Kesehatan Manusia\""
-  },
-  {
-    "noInduk": "PR18018",
-    "company": "Sunflower Mediko Indonesia, PT",
-    "rawValue": " Kesehatan Manusia",
-    "reason": "Prefix tidak dikenali: \"Kesehatan Manusia\""
-  },
-  {
-    "noInduk": "PR18024",
-    "company": "Tamamlayici Tedavi, PT",
-    "rawValue": " Kesehatan Manusia",
-    "reason": "Prefix tidak dikenali: \"Kesehatan Manusia\""
-  },
-  {
-    "noInduk": "PR17822",
-    "company": "Dirgaputra Ekapratama, PT",
-    "rawValue": " Perdagangan dan Jasa",
-    "reason": "Prefix tidak dikenali: \"Perdagangan dan Jasa\""
-  },
-  {
-    "noInduk": "PR17832",
-    "company": "Ever Chemical Indonesia, PT",
-    "rawValue": " Migas Distribusi",
-    "reason": "Prefix tidak dikenali: \"Migas Distribusi\""
-  },
-  {
-    "noInduk": "PR17855",
-    "company": "Solusi Bangun Beton, PT - Cabang Pulogadung",
-    "rawValue": " Beton",
-    "reason": "Prefix tidak dikenali: \"Beton\""
-  },
-  {
-    "noInduk": "PR17868",
-    "company": "Gemilang Utama Nusantara, PT",
-    "rawValue": " Konstruksi",
-    "reason": "Prefix tidak dikenali: \"Konstruksi\""
-  },
-  {
-    "noInduk": "PR17875",
-    "company": "Gretika Founindo, PT",
-    "rawValue": " Logam",
-    "reason": "Prefix tidak dikenali: \"Logam\""
-  },
-  {
-    "noInduk": "PR17887",
-    "company": "Holistran Jaya Perkasa, PT",
-    "rawValue": " Transporter",
-    "reason": "Prefix tidak dikenali: \"Transporter\""
-  },
-  {
-    "noInduk": "PR17893",
-    "company": "Indec Diagnostics, PT",
-    "rawValue": " Peralatan Kedokteran",
-    "reason": "Prefix tidak dikenali: \"Peralatan Kedokteran\""
-  },
-  {
-    "noInduk": "PR17903",
-    "company": "Jakarta Marcon Logamindo, PT",
-    "rawValue": " Logam",
-    "reason": "Prefix tidak dikenali: \"Logam\""
   },
   {
     "noInduk": "PR17819",
@@ -7000,12 +6982,6 @@
     "company": "Jasa Marga Manado Bitung, PT",
     "rawValue": "Jalan Tol",
     "reason": "Prefix tidak dikenali: \"Jalan Tol\""
-  },
-  {
-    "noInduk": "PR17966",
-    "company": "PLN Nusantara Power UP Minahasa PLTA Tanggari 2",
-    "rawValue": " Energi PLTA",
-    "reason": "Prefix tidak dikenali: \"Energi PLTA\""
   },
   {
     "noInduk": "PR17959",

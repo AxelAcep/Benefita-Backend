@@ -8,3 +8,6 @@ otkhneyd_benefita_fixed.sql
 otkhneyd_benefita.sql
 old_production.sql
 benefita-cpanel.sql
+
+# sandi polos karyawan, jangan masuk git
+prisma/cek-akun-28.sql

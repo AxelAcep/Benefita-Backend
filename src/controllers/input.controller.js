@@ -5,6 +5,75 @@ const prisma = require("../lib/prisma");
 // GET LIST PESERTA BY JADWAL
 // ─────────────────────────────────────────────
 
+/**
+ * Urutan baris rekap peserta FIX. Jenis di luar daftar ini ikut di belakang,
+ * urut abjad, jadi jenis baru muncul sendiri tanpa perlu ubah kode.
+ */
+const URUTAN_JENIS = [
+  "Pelatihan",
+  "Pel & Ujian",
+  "Refresh",
+  "Refresh & Ujian",
+  "Ujian",
+];
+const TANPA_JENIS = "Tidak diisi";
+
+/** Hanya "Online" dan "Offline" yang sah; sisanya (mis. "202602") diabaikan. */
+function bacaMetode(nilai) {
+  const v = String(nilai ?? "").trim().toLowerCase();
+  if (v === "online") return "online";
+  if (v === "offline") return "offline";
+  return null;
+}
+
+/**
+ * Rekap peserta FIX per jenis ujian, dipecah Online/Offline.
+ *
+ * PesertaTraining.metode kosong pada 65% peserta FIX, diwarisi dari MySQL
+ * lama (PesMetode kosong di 16.335 dari 23.631 baris). Yang kosong diambil
+ * dari metode jadwal, KECUALI jadwal Hybrid: di situ tiap peserta memilih
+ * sendiri, jadi kosong berarti benar-benar belum ditentukan.
+ *
+ * Dasarnya data: pada jadwal Offline dan Online, di antara peserta yang
+ * metodenya terisi, 95% sama persis dengan metode jadwal (2.217 dari 2.342
+ * dan 1.717 dari 1.810). Pada jadwal Hybrid justru terbalik, 1.649 dari
+ * 1.851 berbeda dari jadwal.
+ *
+ * Tidak ada yang ditulis ke database; ini hanya cara menghitung.
+ */
+function rekapPesertaFix(peserta, metodeJadwal) {
+  const bawaan = bacaMetode(metodeJadwal); // null untuk Hybrid dan yang kosong
+  const perJenis = new Map();
+
+  for (const p of peserta) {
+    const jenis = String(p.ujian ?? "").trim() || TANPA_JENIS;
+    if (!perJenis.has(jenis)) {
+      perJenis.set(jenis, { jenis, online: 0, offline: 0, tanpaMetode: 0, total: 0 });
+    }
+    const baris = perJenis.get(jenis);
+    const metode = bacaMetode(p.metode) ?? bawaan;
+    if (metode === "online") baris.online++;
+    else if (metode === "offline") baris.offline++;
+    else baris.tanpaMetode++;
+    baris.total++;
+  }
+
+  const posisi = (j) => {
+    if (j === TANPA_JENIS) return URUTAN_JENIS.length + 1;
+    const i = URUTAN_JENIS.indexOf(j);
+    return i === -1 ? URUTAN_JENIS.length : i;
+  };
+  const pesertaFix = [...perJenis.values()].sort(
+    (a, b) => posisi(a.jenis) - posisi(b.jenis) || a.jenis.localeCompare(b.jenis, "id"),
+  );
+
+  return {
+    pesertaFix,
+    pesertaFixOnline: pesertaFix.reduce((n, b) => n + b.online, 0),
+    pesertaFixOffline: pesertaFix.reduce((n, b) => n + b.offline, 0),
+  };
+}
+
 const getPesertaTraining = async (req, res) => {
   try {
     const { noJadwal } = req.params;
@@ -38,6 +107,7 @@ const getPesertaTraining = async (req, res) => {
           where: { status: "FIX" },
           select: {
             metode: true, // untuk hitung fix offline / online
+            ujian: true, // untuk memecah per jenis: Pelatihan, Refresh, Ujian
           },
         },
       },
@@ -49,12 +119,10 @@ const getPesertaTraining = async (req, res) => {
         .json({ message: "Jadwal Training tidak ditemukan." });
     }
 
-    const pesertaFixOffline = jadwal.peserta.filter(
-      (p) => p.metode === "Offline",
-    ).length;
-    const pesertaFixOnline = jadwal.peserta.filter(
-      (p) => p.metode === "Online",
-    ).length;
+    const { pesertaFix, pesertaFixOnline, pesertaFixOffline } = rekapPesertaFix(
+      jadwal.peserta,
+      jadwal.metode,
+    );
 
     const pageNum = parseInt(page);
     const limitNum = parseInt(limit);
@@ -162,6 +230,7 @@ const getPesertaTraining = async (req, res) => {
         brosur: jadwal.judulTraining.brosur,
         pesertaFixOffline,
         pesertaFixOnline,
+        pesertaFix,
       },
       data: pesertaWithSisa,
       meta: {

@@ -14,9 +14,21 @@
  * Satu token adalah <KODE 2 huruf><yymmdd>, kadang berakhiran "-". Kode itu
  * sama dengan Pegawai.userData. Tanggalnya saat pegawai itu memegang.
  *
- * Yang diambil hanya token posisi 0, yaitu pemegang sekarang. Riwayat lama
- * sengaja dibuang, karena HakAksesKaryawan memang hanya menyimpan keadaan
- * sekarang, bukan sejarah.
+ * SEMUA token yang bukan status diambil, sampai batas 4 pemegang per bidang.
+ *
+ * Versi sebelumnya hanya mengambil token posisi 0 dengan anggapan kolom itu
+ * riwayat alih tangan. Itu keliru: kolomnya daftar pemegang yang berlaku
+ * bersamaan, masing-masing dengan tanggal mulai memegang. Buktinya ada dua.
+ * Pertama, updateHakAkses di perusahaan.controller.js:1146 membolehkan sampai
+ * 4 pegawai per jenis akses, dan kartu detail perusahaan menampilkan empat
+ * nama sekaligus. Kedua, sebaran jumlah token bukan status menukik tepat di
+ * angka 4: 1.088 kolom berisi 4 token, lalu jatuh ke 111 di angka 5. Riwayat
+ * yang terus bertambah tidak akan punya tebing di situ.
+ *
+ * Token kelima dan seterusnya dibuang, karena melewati batas bisnis. Yang
+ * dipertahankan yang paling kiri, yaitu yang paling baru. Kode yang sama
+ * muncul dua kali dalam satu kolom dihitung sekali, memakai tanggal
+ * kemunculan pertama.
  *
  * Arti tanda "-" belum diketahui, jadi tidak dipakai menyaring apa pun.
  * PermohonanHakAkses tidak diisi sama sekali: kolom `terima` tidak punya
@@ -60,6 +72,12 @@ const BIDANG = { acc: "ENV", accCsr: "CSR", accTsm: "TSM", accEpm: "EPM" };
 
 /** Satu pegawai maksimal sekian jenis akses di satu perusahaan. */
 const MAKS_AKSES_PER_PEGAWAI = 2;
+
+/**
+ * Satu bidang maksimal sekian pemegang di satu perusahaan. Sama dengan batas
+ * yang ditegakkan updateHakAkses di perusahaan.controller.js:1146.
+ */
+const MAKS_PEMEGANG_PER_BIDANG = 4;
 
 const TOKEN = /^([A-Za-z]{2}|-)\s*-?\s*(\d{6})?\s*-?$/;
 
@@ -139,9 +157,10 @@ function dariYymmdd(yymmdd) {
  *
  * Isi kolom, terbaru di paling kiri:  "EE240315;MA240315-;IQ200917"
  *
- * Pemegang adalah token pertama yang kodenya bukan status. Status adalah
- * token status pertama. Keduanya dicari terpisah, karena status bisa
- * berada di depan pemegang, di belakangnya, atau sendirian.
+ * Pemegang adalah SEMUA token yang kodenya bukan status, urut dari yang
+ * paling baru, paling banyak MAKS_PEMEGANG_PER_BIDANG. Status adalah token
+ * status pertama. Keduanya dicari terpisah, karena status bisa berada di
+ * depan pemegang, di belakangnya, atau sendirian.
  */
 function bacaKolom(nilai) {
   const token = String(nilai ?? "")
@@ -149,7 +168,8 @@ function bacaKolom(nilai) {
     .map((s) => s.trim())
     .filter(Boolean);
 
-  let pemegang = null;
+  const pemegang = [];
+  const sudahAda = new Set();
   let status = null;
   let rusak = 0;
 
@@ -173,7 +193,11 @@ function bacaKolom(nilai) {
       continue;
     }
 
-    pemegang ??= { kode, tanggal };
+    // Kode kembar dalam satu kolom dihitung sekali, memakai kemunculan
+    // pertama yang berarti tanggal terbaru.
+    if (sudahAda.has(kode)) continue;
+    sudahAda.add(kode);
+    if (pemegang.length < MAKS_PEMEGANG_PER_BIDANG) pemegang.push({ kode, tanggal });
   }
 
   return { pemegang, status, rusak };
@@ -261,7 +285,7 @@ async function main() {
 
       // Tidak ada pemegang, tapi statusnya tercatat. Barisnya tetap dibuat
       // tanpa pegawai, sama seperti baris awal yang dibuat createPerusahaan.
-      if (!pemegang) {
+      if (pemegang.length === 0) {
         if (status && !HANYA_KODE) {
           hanyaStatus++;
           siap.push({
@@ -276,37 +300,40 @@ async function main() {
         continue;
       }
 
-      const pegawaiId = kodeKe.get(pemegang.kode);
-      if (HANYA_KODE) {
-        if (!pegawaiId) kandidat.push({ kodePegawai: pemegang.kode, jenisAkses, status, tanggal: pemegang.tanggal });
-        continue;
-      }
-      if (!pegawaiId) {
-        kodeTakDikenal++;
-        contohTakDikenal.set(
-          pemegang.kode,
-          (contohTakDikenal.get(pemegang.kode) ?? 0) + 1,
-        );
-        continue;
-      }
+      // Semua pemegang bidang ini, bukan cuma yang paling baru.
+      for (const orang of pemegang) {
+        const pegawaiId = kodeKe.get(orang.kode);
+        if (HANYA_KODE) {
+          if (!pegawaiId) kandidat.push({ kodePegawai: orang.kode, jenisAkses, status, tanggal: orang.tanggal });
+          continue;
+        }
+        if (!pegawaiId) {
+          kodeTakDikenal++;
+          contohTakDikenal.set(
+            orang.kode,
+            (contohTakDikenal.get(orang.kode) ?? 0) + 1,
+          );
+          continue;
+        }
 
-      // Aturan hari: tanpa daily yang cukup baru, akses dianggap sudah
-      // lepas. Tidak punya daily sama sekali juga berarti lepas.
-      const terakhir = daily.get(`${p.noInduk}\u0000${pegawaiId}`);
-      if (acuan) {
-        if (!terakhir) {
-          tanpaDaily++;
-          if (CABUT_TANPA_DAILY) continue;
-        } else {
-          const umur = Math.round((acuan - terakhir) / 86400000);
-          if (umur > ATURAN_HARI) {
-            dailyBasi++;
-            continue;
+        // Aturan hari: tanpa daily yang cukup baru, akses dianggap sudah
+        // lepas. Tidak punya daily sama sekali juga berarti lepas.
+        const terakhir = daily.get(`${p.noInduk}\u0000${pegawaiId}`);
+        if (acuan) {
+          if (!terakhir) {
+            tanpaDaily++;
+            if (CABUT_TANPA_DAILY) continue;
+          } else {
+            const umur = Math.round((acuan - terakhir) / 86400000);
+            if (umur > ATURAN_HARI) {
+              dailyBasi++;
+              continue;
+            }
           }
         }
-      }
 
-      kandidat.push({ pegawaiId, jenisAkses, status, tanggal: pemegang.tanggal });
+        kandidat.push({ pegawaiId, jenisAkses, status, tanggal: orang.tanggal });
+      }
     }
 
     // Terbaru menang saat seorang pegawai melewati batas di perusahaan ini.

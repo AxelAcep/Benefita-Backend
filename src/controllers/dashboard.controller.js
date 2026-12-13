@@ -301,6 +301,52 @@ const getJadwalFix = async (req, res) => {
   }
 };
 
+const BULAN_PENDEK_ID = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+/** "Publik" = training reguler + refreshment. In-house, uji, dan konsultasi tidak dihitung. */
+const JENIS_PUBLIK = ["REG", "Regular", "RFM"];
+
+/**
+ * Jumlah peserta Tentatif dan Fix per bulan pada jadwal publik.
+ * Bulan diambil dari tanggal mulai pelatihan, bukan tanggal input, supaya
+ * angkanya menjawab "bulan ini terisi berapa". Jadwal BATAL tidak dihitung.
+ */
+const getPesertaBulanan = async (req, res) => {
+  try {
+    const tahun = Number(req.query.tahun) || wibCalendarDate(Date.now()).getUTCFullYear();
+
+    const peserta = await prisma.pesertaTraining.findMany({
+      where: {
+        status: { in: ["FIX", "TENTATIF"], mode: "insensitive" },
+        jadwalTraining: {
+          tglMulai: { gte: startOfWibMonth(tahun, 0), lt: startOfWibMonth(tahun + 1, 0) },
+          jenisTraining: { in: JENIS_PUBLIK },
+          NOT: { status: "BATAL" },
+        },
+      },
+      select: { status: true, jadwalTraining: { select: { tglMulai: true } } },
+    });
+
+    const data = BULAN_PENDEK_ID.map((bulan, i) => ({ bulan, nomorBulan: i + 1, tentatif: 0, fix: 0 }));
+    for (const p of peserta) {
+      const bulan = wibCalendarDate(p.jadwalTraining.tglMulai).getUTCMonth();
+      if (p.status.toUpperCase() === "FIX") data[bulan].fix++;
+      else data[bulan].tentatif++;
+    }
+
+    res.json({
+      tahun,
+      data,
+      total: {
+        tentatif: data.reduce((n, b) => n + b.tentatif, 0),
+        fix: data.reduce((n, b) => n + b.fix, 0),
+      },
+    });
+  } catch (err) {
+    console.error("[dashboard:peserta-bulanan]", err);
+    res.status(500).json({ message: "Gagal mengambil jumlah peserta per bulan." });
+  }
+};
+
 const STATUS_PRIORITAS = "PRIORITAS";
 
 // Toggle prioritas (bintang) di Kalender Training. Disimpan di kolom lama
@@ -653,6 +699,7 @@ const getJadwalTahunan = async (req, res) => {
 };
 
 module.exports = {
+  getPesertaBulanan,
   getFlyerJadwal,
   getJadwalTahunan,
   getMarketingActivity,

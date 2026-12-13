@@ -19,6 +19,10 @@ const { authMiddleware } = require("../middlewares/auth.middleware");
 const { authorize } = require("../middlewares/permission.middleware");
 const { upload } = require("../middlewares/upload.middleware");
 const { getDokumenPembayaran, saveDokumenPembayaran } = require("../controllers/dokumen-pembayaran.controller");
+const { getAbsensiJadwal, getDataPesertaJadwal } = require("../controllers/rekap-cetak.controller");
+
+router.get("/jadwal/:noJadwal/absensi", authMiddleware, authorize("input", "read"), getAbsensiJadwal);
+router.get("/jadwal/:noJadwal/data-peserta", authMiddleware, authorize("input", "read"), getDataPesertaJadwal);
 
 router.get("/jadwal/:noJadwal/peserta/:id/dokumen/:jenis", authMiddleware, authorize("input", "read"), getDokumenPembayaran);
 router.put("/jadwal/:noJadwal/peserta/:id/dokumen/:jenis", authMiddleware, authorize("input", "update"), saveDokumenPembayaran);
