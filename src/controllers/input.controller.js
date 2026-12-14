@@ -389,6 +389,20 @@ const createPesertaTraining = async (req, res) => {
 // UPDATE PESERTA TRAINING
 // ─────────────────────────────────────────────
 
+/** Role yang boleh mengganti PesertaTraining.accExecutive. */
+const BOLEH_UBAH_ACC_EXECUTIVE = ["SUPER_ADMIN", "ADMIN"];
+
+/**
+ * True bila permintaan ini mencoba mengganti accExecutive tanpa hak.
+ * Mengirim nilai yang sama persis dengan yang tersimpan bukan penggantian,
+ * supaya form yang mengirim seluruh field tidak ikut gagal.
+ */
+const tolakUbahAccExecutive = ({ role, kirim, tersimpan }) => {
+  if (kirim === undefined) return false;
+  if (String(kirim ?? "").trim() === String(tersimpan ?? "").trim()) return false;
+  return !BOLEH_UBAH_ACC_EXECUTIVE.includes(role);
+};
+
 const updatePesertaTraining = async (req, res) => {
   try {
     const { id } = req.params;
@@ -477,6 +491,26 @@ const updatePesertaTraining = async (req, res) => {
       }
     }
 
+    // accExecutive menentukan sales mana yang dikreditkan atas peserta ini.
+    // Tanpa penjagaan, siapa pun yang punya izin input:update bisa menimpanya
+    // dengan kodenya sendiri dan mengambil peserta milik sales lain. Hanya
+    // ADMIN dan SUPER_ADMIN yang boleh mengubahnya; pengguna lain tetap boleh
+    // mengirim nilai yang sama persis, supaya form yang mengirim seluruh
+    // field tidak ikut gagal.
+    const bolehUbahAccExecutive = BOLEH_UBAH_ACC_EXECUTIVE.includes(
+      req.user?.role,
+    );
+    if (tolakUbahAccExecutive({
+      role: req.user?.role,
+      kirim: accExecutive,
+      tersimpan: existing.accExecutive,
+    })) {
+      return res.status(403).json({
+        message:
+          "Acc. Executive hanya dapat diubah oleh Admin atau Super Admin.",
+      });
+    }
+
     // Validasi konfirmasiOleh jika diisi
     if (konfirmasiOleh) {
       const pegawaiKonf = await prisma.pegawai.findUnique({
@@ -506,7 +540,9 @@ const updatePesertaTraining = async (req, res) => {
         status: status ?? existing.status,
         ownEnv: ownEnv ?? existing.ownEnv,
         metode: metode ?? existing.metode,
-        accExecutive: accExecutive ?? existing.accExecutive,
+        accExecutive: bolehUbahAccExecutive
+          ? (accExecutive ?? existing.accExecutive)
+          : existing.accExecutive,
         noIndukPerusahaan: noIndukPerusahaan ?? existing.noIndukPerusahaan,
         ujian: ujian ?? existing.ujian,
         noInvUjian: noInvUjian ?? existing.noInvUjian,
@@ -1089,6 +1125,7 @@ const createEvaluasiPelatihan = async (req, res) => {
 };
 
 module.exports = {
+  tolakUbahAccExecutive,
   getPesertaTraining,
   updatePesertaTraining,
   createPesertaTraining,
