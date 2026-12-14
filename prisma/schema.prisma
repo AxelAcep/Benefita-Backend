@@ -411,13 +411,20 @@ model HakAksesKaryawan {
   kodePegawai   String?
   jenisAkses    String
   status        String?
-  tanggalDibuat DateTime @default(now())
+  /// Kosong berarti tanggalnya tidak diketahui: token riwayat tertua di
+  /// TabPerusahaan sering tidak membawa tanggal.
+  tanggalDibuat DateTime? @default(now())
+  /// Posisi token di kolom riwayat TabPerusahaan, 0 = paling baru. Dipakai
+  /// mengurutkan riwayat, bukan tanggalDibuat: token tertua sering tanpa
+  /// tanggal, dan sebagian tanggal salah ketik. NULL untuk baris dari UI.
+  urutan        Int?
 
   // Relasi
   perusahaan TabPerusahaan @relation(fields: [perusahaanId], references: [noInduk])
   pegawai    Pegawai?      @relation(fields: [pegawaiId], references: [id]) // Relasi optional
 
   @@index([perusahaanId, jenisAkses, tanggalDibuat])
+  @@index([perusahaanId, jenisAkses, urutan])
 }
 
 model LogPerubahanPerusahaan {

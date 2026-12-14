@@ -37,40 +37,36 @@ function getDayKey(dateStr) {
 }
 
 /**
- * Jumlah perusahaan yang akunnya dipegang tiap pegawai, per bidang.
+ * Jumlah perusahaan yang akunnya dipegang tiap pegawai SEKARANG, per bidang.
  *
  * Inilah sumber kolom ENV/CSR/TSM/EPM pada Monitoring Aktivitas Marketing.
  * Sebelumnya kolom itu menghitung DailyActivity bulan berjalan menurut
  * kategori, sehingga hasilnya puluhan — padahal web lama menampilkan
  * ratusan, karena yang dihitung adalah portofolio perusahaan.
  *
- * TabPerusahaan.acc dan kerabatnya menyimpan riwayat dipisah titik koma
- * dengan entri terbaru di depan, berbentuk <dua huruf><yymmdd>. Dua huruf
- * pertama itu kode pegawai, yang tersimpan di Pegawai.userData.
+ * Sumbernya HakAksesKaryawan, bukan lagi teks TabPerusahaan.acc. Mengurai
+ * teks itu sendiri salah dua kali: token status MA/MU/AM bukan kode pegawai
+ * sehingga "MA" terhitung puluhan ribu perusahaan milik Mulyadi Afmar, dan
+ * hanya token terdepan yang terbaca padahal kolomnya riwayat. Tabel sudah
+ * menyimpan riwayat itu dengan benar; urutan 0 adalah keadaan sekarang.
  *
- * Hasil: { "EE": { env, csr, tsm, epm }, ... }
+ * Hasil: { "EE": { env, csr, tsm, epm }, ... } dikunci Pegawai.userData.
  */
-const KOLOM_AKUN = { env: "acc", csr: "accCsr", tsm: "accTsm", epm: "accEpm" };
-
 const hitungPortofolioAkun = async () => {
+  const rows = await prisma.$queryRaw`
+    SELECT upper(trim(g."userData")) AS kode, lower(h."jenisAkses") AS bidang,
+           count(*)::int AS jumlah
+      FROM "benefita"."HakAksesKaryawan" h
+      JOIN "benefita"."Pegawai" g ON g.id = h."pegawaiId"
+     WHERE h."urutan" = 0 AND NULLIF(trim(g."userData"), '') IS NOT NULL
+     GROUP BY 1, 2`;
+
   const hasil = {};
-
-  for (const [bidang, kolom] of Object.entries(KOLOM_AKUN)) {
-    const rows = await prisma.$queryRawUnsafe(
-      `SELECT substring(upper(trim("${kolom}")) from '^[A-Z]{2}') AS kode,
-              count(*)::int AS jumlah
-         FROM "TabPerusahaan"
-        WHERE "${kolom}" IS NOT NULL AND trim("${kolom}") <> ''
-        GROUP BY 1`,
-    );
-
-    for (const r of rows) {
-      if (!r.kode) continue;
-      hasil[r.kode] ??= { env: 0, csr: 0, tsm: 0, epm: 0 };
-      hasil[r.kode][bidang] = r.jumlah;
-    }
+  for (const r of rows) {
+    if (!["env", "csr", "tsm", "epm"].includes(r.bidang)) continue;
+    hasil[r.kode] ??= { env: 0, csr: 0, tsm: 0, epm: 0 };
+    hasil[r.kode][r.bidang] = r.jumlah;
   }
-
   return hasil;
 };
 

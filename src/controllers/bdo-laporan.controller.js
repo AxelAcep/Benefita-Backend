@@ -53,9 +53,9 @@ async function getAkunOpsi(req, res) {
     const [pemegang, status] = await Promise.all([
       prisma.$queryRaw`SELECT DISTINCT g.id, g.nama, g."userData"
         FROM "benefita"."HakAksesKaryawan" h JOIN "benefita"."Pegawai" g ON g.id = h."pegawaiId"
-        WHERE h."jenisAkses" = ${kategori} ORDER BY g.nama ASC`,
+        WHERE h."jenisAkses" = ${kategori} AND h."urutan" = 0 ORDER BY g.nama ASC`,
       prisma.$queryRaw`SELECT DISTINCT h.status FROM "benefita"."HakAksesKaryawan" h
-        WHERE h."jenisAkses" = ${kategori} AND h.status IS NOT NULL ORDER BY h.status ASC`,
+        WHERE h."jenisAkses" = ${kategori} AND h."urutan" = 0 AND h.status IS NOT NULL ORDER BY h.status ASC`,
     ]);
     res.json({ data: [
       ...pemegang.map((g) => ({ value: `pegawai:${g.id}`, label: g.userData ? `${g.nama} (${g.userData})` : g.nama })),
@@ -79,10 +79,12 @@ async function getAkunPerusahaan(req, res) {
     const q = term(p.search);
     const saringAkun = filter.jenis === "pegawai"
       ? Prisma.sql`AND EXISTS (SELECT 1 FROM "benefita"."HakAksesKaryawan" h
-          WHERE h."perusahaanId" = p."0NO_INDUK" AND h."jenisAkses" = ${kategori} AND h."pegawaiId" = ${filter.nilai})`
+          WHERE h."perusahaanId" = p."0NO_INDUK" AND h."jenisAkses" = ${kategori}
+            AND h."urutan" = 0 AND h."pegawaiId" = ${filter.nilai})`
       : filter.jenis === "status"
         ? Prisma.sql`AND EXISTS (SELECT 1 FROM "benefita"."HakAksesKaryawan" h
-            WHERE h."perusahaanId" = p."0NO_INDUK" AND h."jenisAkses" = ${kategori} AND h.status = ${filter.nilai})`
+            WHERE h."perusahaanId" = p."0NO_INDUK" AND h."jenisAkses" = ${kategori}
+              AND h."urutan" = 0 AND h.status = ${filter.nilai})`
         : Prisma.empty;
     const saringJenis = jenisInstansi ? Prisma.sql`AND p."jenisInstansi" = ${jenisInstansi}` : Prisma.empty;
     const where = Prisma.sql`(p."0NO_INDUK" ILIKE ${q} OR p."1COMPANY" ILIKE ${q}) ${saringAkun} ${saringJenis}`;
@@ -109,7 +111,8 @@ async function getAkunPerusahaan(req, res) {
         _max: { createdAt: true },
       }),
       prisma.hakAksesKaryawan.findMany({
-        where: { perusahaanId: { in: ids } },
+        // Pemilik akun = pemegang sekarang. Riwayat lama tidak ditampilkan.
+        where: { perusahaanId: { in: ids }, urutan: 0 },
         select: { perusahaanId: true, jenisAkses: true, status: true, kodePegawai: true, pegawai: { select: { nama: true } } },
       }),
     ]) : [[], []];

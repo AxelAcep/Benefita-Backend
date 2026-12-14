@@ -3,6 +3,20 @@ const { ambilIzin } = require("../middlewares/permission.middleware");
 const prisma = require("../lib/prisma");
 const PRIORITAS_LETTERS = ["A", "B", "C", "D", "E"];
 
+/**
+ * HakAksesKaryawan menyimpan RIWAYAT, bukan hanya keadaan sekarang. Satu
+ * baris = satu langkah alih tangan, urutan 0 yang paling baru. Baris
+ * ber-status (MA/MU/AM/-) berarti bidang itu sedang tidak dipegang siapa
+ * pun. Setiap kueri yang berarti "siapa yang memegang sekarang" wajib
+ * menyaring urutan: 0. Lihat migration-script/hak-akses-migrate.js.
+ */
+/** Satu bidang hanya boleh dipegang satu orang pada satu waktu. */
+const MAKS_PEMEGANG_PER_BIDANG = 1;
+/** Satu pegawai maksimal sekian bidang di satu perusahaan, dihitung dari urutan 0. */
+const MAKS_AKSES_PER_PEGAWAI = 2;
+/** Status yang dipakai saat sebuah bidang dilepas dan belum ada penggantinya. */
+const STATUS_KOSONG = "MA";
+
 // Prioritas MA/NN hanya boleh diisi/diubah Super Admin dan Admin.
 const BOLEH_UBAH_PRIORITAS_MA = ["SUPER_ADMIN", "ADMIN"];
 const bolehUbahPrioritasMa = (req) => BOLEH_UBAH_PRIORITAS_MA.includes(req.user?.role);
@@ -26,7 +40,7 @@ const getTabPerusahaanList = async (req, res) => {
     const offset = (pageNumber - 1) * pageSize;
 
     const where = {
-      ...(req.query.milikSaya === "1" && { hakAksesKaryawan: { some: { pegawaiId: req.user?.pegawaiId ?? "__tanpa_pegawai__" } } }),
+      ...(req.query.milikSaya === "1" && { hakAksesKaryawan: { some: { urutan: 0, pegawaiId: req.user?.pegawaiId ?? "__tanpa_pegawai__" } } }),
       jenisInstansi: jenisInstansi || "PERUSAHAAN",
       OR: [
         { company: { contains: search, mode: "insensitive" } },
@@ -349,12 +363,15 @@ const createTabPerusahaan = async (req, res) => {
     });
 
     // ================= AUTO ACCESS INIT
+    // Perusahaan baru: keempat bidang dibuat sebagai langkah riwayat pertama
+    // yang berstatus kosong. urutan 0 menandai keadaan sekarang.
     await prisma.hakAksesKaryawan.createMany({
       data: ["ENV", "CSR", "TSM", "EPM"].map((jenisAkses) => ({
         perusahaanId: result.noInduk,
         jenisAkses,
-        status: null,
+        status: "MA",
         tanggalDibuat: now,
+        urutan: 0,
       })),
     });
 
@@ -1046,15 +1063,18 @@ const getHakAksesPerusahaan = async (req, res) => {
     }
 
     // ── Ambil data hak akses perusahaan ──
+    // Riwayat penuh, terbaru lebih dulu. Satu bidang hanya boleh dipegang
+    // satu orang pada satu waktu; pemegang sekarang adalah baris urutan 0.
+    // Baris ber-status (MA/MU/AM/-) berarti bidangnya sedang tidak dipegang
+    // siapa pun sejak tanggal itu. Lihat migration-script/hak-akses-migrate.js.
     const akses = await prisma.hakAksesKaryawan.findMany({
       where: { perusahaanId },
       select: {
         jenisAkses: true,
         status: true,
-        // Tanggal pemegang mulai memegang. Untuk baris hasil migrasi nilainya
-        // tanggal asli dari token riwayat (mis. "CF260804" -> 2026-08-04);
-        // token tanpa tanggal memakai default now(). Lihat
-        // migration-script/hak-akses-migrate.js.
+        urutan: true,
+        // Tanggal mulai. Kosong berarti tidak diketahui: token riwayat
+        // tertua di TabPerusahaan sering tidak membawa tanggal.
         tanggalDibuat: true,
         // Kode pemegang lama yang pegawainya sudah tidak ada di sistem.
         kodePegawai: true,
@@ -1068,7 +1088,7 @@ const getHakAksesPerusahaan = async (req, res) => {
           },
         },
       },
-      orderBy: { tanggalDibuat: "desc" },
+      orderBy: [{ jenisAkses: "asc" }, { urutan: "asc" }],
     });
 
     // ── Format response ──
@@ -1083,13 +1103,17 @@ const getHakAksesPerusahaan = async (req, res) => {
       akses: akses.map((item) => ({
         jenisAkses: item.jenisAkses,
         status: item.status,
+        urutan: item.urutan,
+        // true untuk langkah riwayat yang masih berlaku, yaitu yang terbaru.
+        sekarang: item.urutan === 0,
         tanggalDibuat: item.tanggalDibuat,
         kodePegawai: item.kodePegawai,
         pegawai: item.pegawai,
       })),
-      // Jenis akses yang dipegang akun yang login, untuk tombol Lepas Hak Akses.
+      // Jenis akses yang dipegang akun yang login SAAT INI, untuk tombol
+      // Lepas Hak Akses. Langkah riwayat lama tidak dihitung.
       aksesSaya: [...new Set(akses
-        .filter((item) => req.user?.pegawaiId && item.pegawai?.id === req.user.pegawaiId)
+        .filter((item) => item.urutan === 0 && req.user?.pegawaiId && item.pegawai?.id === req.user.pegawaiId)
         .map((item) => item.jenisAkses))],
     };
 
@@ -1142,86 +1166,78 @@ const editHakAksesPerusahaan = async (req, res) => {
           throw new Error(`Jenis akses tidak valid: ${jenisAkses}`);
         }
 
-        // A. Validasi Bisnis: Maksimal 4 pegawai per jenis akses
-        if (pegawaiIds.length > 4) {
+        // A. Satu bidang hanya boleh dipegang SATU orang pada satu waktu.
+        // pegawaiIds tetap array demi kompatibilitas bentuk request lama.
+        if (pegawaiIds.length > MAKS_PEMEGANG_PER_BIDANG) {
           throw new Error(
-            `Jenis akses ${jenisAkses} tidak boleh memiliki lebih dari 4 pegawai.`,
+            `Jenis akses ${jenisAkses} hanya boleh dipegang ${MAKS_PEMEGANG_PER_BIDANG} pegawai.`,
           );
         }
+        const pegawaiBaru = pegawaiIds[0] ?? null;
 
-        // B. Validasi Bisnis: Pegawai tidak boleh > 2 jenis akses di perusahaan ini
-        for (const pegawaiId of pegawaiIds) {
-          const existingAksesPegawai = await tx.hakAksesKaryawan.findMany({
-            where: { perusahaanId, pegawaiId },
+        // B. Satu pegawai maksimal 2 jenis akses di perusahaan ini. Yang
+        // dihitung hanya yang dipegang SEKARANG (urutan 0), bukan riwayat.
+        if (pegawaiBaru) {
+          const aksesSekarang = await tx.hakAksesKaryawan.findMany({
+            where: { perusahaanId, pegawaiId: pegawaiBaru, urutan: 0 },
+            select: { jenisAkses: true },
           });
-
-          const isAlreadyInThisAkses = existingAksesPegawai.some(
-            (a) => a.jenisAkses === jenisAkses,
-          );
-
-          if (existingAksesPegawai.length >= 2 && !isAlreadyInThisAkses) {
+          const sudahDiBidangIni = aksesSekarang.some((a) => a.jenisAkses === jenisAkses);
+          if (aksesSekarang.length >= MAKS_AKSES_PER_PEGAWAI && !sudahDiBidangIni) {
             throw new Error(
-              `Pegawai dengan ID ${pegawaiId} sudah memiliki 2 jenis akses di perusahaan ini.`,
+              `Pegawai dengan ID ${pegawaiBaru} sudah memiliki ${MAKS_AKSES_PER_PEGAWAI} jenis akses di perusahaan ini.`,
             );
           }
         }
 
-        // C. LOGGING: Ambil Nama Lama vs Nama Baru
-        const oldAkses = await tx.hakAksesKaryawan.findMany({
-          where: { perusahaanId, jenisAkses },
+        // C. Keadaan sekarang, untuk dibandingkan dan dicatat.
+        const sekarang = await tx.hakAksesKaryawan.findFirst({
+          where: { perusahaanId, jenisAkses, urutan: 0 },
           include: { pegawai: { select: { nama: true } } },
         });
-        const namaLama =
-          oldAkses
-            .map((p) => p?.nama)
-            .sort()
-            .join(", ") || "KOSONG";
+        const namaLama = sekarang?.pegawai?.nama ?? sekarang?.kodePegawai ?? "KOSONG";
 
-        const newPegawais = await tx.pegawai.findMany({
-          where: { id: { in: pegawaiIds } },
-          select: { nama: true },
+        const pegawaiBaruRow = pegawaiBaru
+          ? await tx.pegawai.findUnique({ where: { id: pegawaiBaru }, select: { nama: true } })
+          : null;
+        const namaBaru = pegawaiBaruRow?.nama ?? "KOSONG";
+
+        // Pemegangnya tidak berubah: jangan menambah langkah riwayat palsu.
+        if (namaLama === namaBaru && (sekarang?.pegawaiId ?? null) === pegawaiBaru) continue;
+
+        await tx.logPerubahanPerusahaan.create({
+          data: {
+            perusahaanId,
+            field: `AKSES_${jenisAkses}`,
+            dataLama: namaLama,
+            dataBaru: namaBaru,
+            diubahOleh: userName,
+          },
         });
-        const namaBaru =
-          newPegawais
-            .map((p) => p.nama)
-            .sort()
-            .join(", ") || "KOSONG";
 
-        // Bandingkan dan catat log jika ada perubahan personil
-        if (namaLama !== namaBaru) {
-          await tx.logPerubahanPerusahaan.create({
-            data: {
-              perusahaanId,
-              field: `AKSES_${jenisAkses}`,
-              dataLama: namaLama,
-              dataBaru: namaBaru,
-              diubahOleh: userName,
-            },
-          });
-        }
-
-        // D. EKSEKUSI DATA: Delete & Create (Sinkronisasi)
-        await tx.hakAksesKaryawan.deleteMany({
+        // D. Riwayat tidak ditimpa. Langkah lama digeser mundur satu, lalu
+        // keadaan baru dipasang di urutan 0. Melepas akses (pegawaiIds
+        // kosong) juga sebuah langkah: barisnya berstatus kosong.
+        await tx.hakAksesKaryawan.updateMany({
           where: { perusahaanId, jenisAkses },
+          data: { urutan: { increment: 1 } },
         });
-
-        if (pegawaiIds.length > 0) {
-          await tx.hakAksesKaryawan.createMany({
-            data: pegawaiIds.map((id) => ({
-              perusahaanId,
-              pegawaiId: id,
-              jenisAkses,
-              status: status,
-              tanggalDibuat: new Date(),
-            })),
-          });
-        }
+        await tx.hakAksesKaryawan.create({
+          data: {
+            perusahaanId,
+            jenisAkses,
+            pegawaiId: pegawaiBaru,
+            status: pegawaiBaru ? null : (status ?? STATUS_KOSONG),
+            tanggalDibuat: new Date(),
+            urutan: 0,
+          },
+        });
       }
     });
 
     // ── 4. Ambil Data Terbaru untuk Response ──
     const updatedAkses = await prisma.hakAksesKaryawan.findMany({
-      where: { perusahaanId },
+      where: { perusahaanId, urutan: 0 },
       include: { pegawai: { select: { id: true, nama: true, jabatan: true } } },
     });
 
@@ -1230,7 +1246,7 @@ const editHakAksesPerusahaan = async (req, res) => {
       return {
         jenisAkses: jenis,
         status: filtered.length > 0 ? filtered[0].status : null,
-        pegawai: filtered.map((f) => f.pegawai),
+        pegawai: filtered.map((f) => f.pegawai).filter(Boolean),
       };
     });
 
@@ -1700,23 +1716,25 @@ const createPermohonanHakAkses = async (req, res) => {
       });
     }
 
+    // Yang dihitung hanya yang dipegang SEKARANG (urutan 0). Langkah
+    // riwayat lama tidak membatasi apa pun.
     const aksesAktif = await prisma.hakAksesKaryawan.findMany({
-      where: { perusahaanId, pegawaiId },
+      where: { perusahaanId, pegawaiId, urutan: 0 },
+      select: { jenisAkses: true },
     });
     const sudahDiJenisIni = aksesAktif.some((a) => a.jenisAkses === jenisAkses);
-    if (aksesAktif.length >= 2 && !sudahDiJenisIni) {
+    if (aksesAktif.length >= MAKS_AKSES_PER_PEGAWAI && !sudahDiJenisIni) {
       return res.status(400).json({
-        message: "Pegawai sudah memiliki 2 jenis akses di perusahaan ini.",
+        message: `Pegawai sudah memiliki ${MAKS_AKSES_PER_PEGAWAI} jenis akses di perusahaan ini.`,
       });
     }
 
-    // Hanya pemegang yang dihitung. Baris status tanpa pemegang (hasil
-    // migrasi, pegawaiId kosong) bukan slot terisi; menghitungnya membuat
-    // batas 4 orang efektif tinggal 3.
+    // Satu bidang satu pemegang. Baris berstatus tanpa pemegang berarti
+    // bidangnya kosong, jadi tidak dihitung sebagai slot terisi.
     const slotTerisi = await prisma.hakAksesKaryawan.count({
-      where: { perusahaanId, jenisAkses, pegawaiId: { not: null } },
+      where: { perusahaanId, jenisAkses, urutan: 0, pegawaiId: { not: null } },
     });
-    if (slotTerisi >= 4) {
+    if (slotTerisi >= MAKS_PEMEGANG_PER_BIDANG) {
       return res
         .status(400)
         .json({ message: `Slot ${jenisAkses} di perusahaan ini sudah penuh.` });
@@ -1792,6 +1810,7 @@ const getPermohonanHakAkses = async (req, res) => {
           where: {
             perusahaanId: item.perusahaanId,
             jenisAkses: item.jenisAkses,
+            urutan: 0,
           },
           include: { pegawai: { select: { id: true, nama: true } } },
         });
@@ -1875,6 +1894,7 @@ const updateStatusPermohonan = async (req, res) => {
             where: {
               perusahaanId: permohonan.perusahaanId,
               jenisAkses: permohonan.jenisAkses,
+              urutan: 0,
               pegawaiId: { not: null },
             },
           }),
@@ -1882,11 +1902,13 @@ const updateStatusPermohonan = async (req, res) => {
             where: {
               perusahaanId: permohonan.perusahaanId,
               pegawaiId: permohonan.pegawaiId,
+              urutan: 0,
             },
+            select: { jenisAkses: true },
           }),
         ]);
 
-        if (slotTerisi >= 4)
+        if (slotTerisi >= MAKS_PEMEGANG_PER_BIDANG)
           throw new Error(
             `Slot ${permohonan.jenisAkses} sudah penuh saat approve.`,
           );
@@ -1894,18 +1916,27 @@ const updateStatusPermohonan = async (req, res) => {
         const sudahDiJenisIni = aksesAktif.some(
           (a) => a.jenisAkses === permohonan.jenisAkses,
         );
-        if (aksesAktif.length >= 2 && !sudahDiJenisIni) {
+        if (aksesAktif.length >= MAKS_AKSES_PER_PEGAWAI && !sudahDiJenisIni) {
           throw new Error(
-            "Pegawai sudah memiliki 2 jenis akses di perusahaan ini.",
+            `Pegawai sudah memiliki ${MAKS_AKSES_PER_PEGAWAI} jenis akses di perusahaan ini.`,
           );
         }
 
+        // Langkah riwayat baru, bukan menimpa. Yang lama digeser mundur.
+        await tx.hakAksesKaryawan.updateMany({
+          where: {
+            perusahaanId: permohonan.perusahaanId,
+            jenisAkses: permohonan.jenisAkses,
+          },
+          data: { urutan: { increment: 1 } },
+        });
         await tx.hakAksesKaryawan.create({
           data: {
             perusahaanId: permohonan.perusahaanId,
             pegawaiId: permohonan.pegawaiId,
             jenisAkses: permohonan.jenisAkses,
             tanggalDibuat: new Date(),
+            urutan: 0,
           },
         });
       }
@@ -2347,10 +2378,11 @@ async function singkatanAkses(noIndukList) {
   const list = await prisma.hakAksesKaryawan.findMany({
     where: {
       perusahaanId: { in: noIndukList }, jenisAkses: { in: HAK_AKSES_JENIS },
+      // Hanya pemegang sekarang. Riwayat lama bukan PIC.
+      urutan: 0,
       OR: [{ pegawaiId: { not: null } }, { kodePegawai: { not: null } }],
     },
     select: { perusahaanId: true, jenisAkses: true, kodePegawai: true, pegawai: { select: { prefix: true, userData: true, kode: true, nama: true } } },
-    orderBy: { tanggalDibuat: "asc" },
   });
   for (const a of list) {
     const g = a.pegawai;
@@ -2379,7 +2411,8 @@ async function tambahKolomAkses(rows) {
 function saringMilikSaya(req) {
   if (req.query.milikSaya !== "1") return Prisma.empty;
   return Prisma.sql`AND EXISTS (SELECT 1 FROM "benefita"."HakAksesKaryawan" hm
-    WHERE hm."perusahaanId" = p."0NO_INDUK" AND hm."pegawaiId" = ${req.user?.pegawaiId ?? "__tanpa_pegawai__"})`;
+    WHERE hm."perusahaanId" = p."0NO_INDUK" AND hm."urutan" = 0
+      AND hm."pegawaiId" = ${req.user?.pegawaiId ?? "__tanpa_pegawai__"})`;
 }
 
 /**
@@ -2562,6 +2595,8 @@ const getPerusahaanPrioritasList = async (req, res) => {
             where: {
               perusahaanId: { in: noIndukList },
               jenisAkses: { in: ["ENV", "CSR"] },
+              // PIC = pemegang sekarang saja, bukan langkah riwayat lama.
+              urutan: 0,
             },
             select: {
               perusahaanId: true,
@@ -2569,7 +2604,6 @@ const getPerusahaanPrioritasList = async (req, res) => {
               tanggalDibuat: true,
               pegawai: { select: { kode: true } },
             },
-            orderBy: { tanggalDibuat: "desc" },
           })
         : [];
 
@@ -2873,6 +2907,8 @@ const getPerusahaanCustomerList = async (req, res) => {
             where: {
               perusahaanId: { in: noIndukList },
               jenisAkses: { in: HAK_AKSES_JENIS },
+              // PIC = pemegang sekarang saja, bukan langkah riwayat lama.
+              urutan: 0,
             },
             select: {
               perusahaanId: true,
@@ -2880,7 +2916,6 @@ const getPerusahaanCustomerList = async (req, res) => {
               tanggalDibuat: true,
               pegawai: { select: { kode: true } },
             },
-            orderBy: { tanggalDibuat: "desc" },
           })
         : [];
 
@@ -2975,9 +3010,9 @@ module.exports = {
 
 // Taruh ini di bagian atas file controller lo
 /**
- * Lepas hak akses milik sendiri pada satu perusahaan. Tanpa persetujuan:
- * hanya menghapus baris HakAksesKaryawan pegawai yang login untuk jenis
- * yang dipilih. Dicatat di riwayat perubahan seperti edit hak akses.
+ * Lepas hak akses milik sendiri pada satu perusahaan. Tanpa persetujuan.
+ * Riwayat tidak dihapus: langkah lama digeser mundur, lalu dipasang langkah
+ * baru berstatus kosong di urutan 0. Dicatat juga di riwayat perubahan.
  */
 const lepasHakAksesSaya = async (req, res) => {
   try {
@@ -2990,19 +3025,32 @@ const lepasHakAksesSaya = async (req, res) => {
 
     const userName = await getEditorName(req);
     const hasil = await prisma.$transaction(async (tx) => {
-      const sebelum = await tx.hakAksesKaryawan.findMany({
-        where: { perusahaanId: noInduk, jenisAkses },
+      const sekarang = await tx.hakAksesKaryawan.findFirst({
+        where: { perusahaanId: noInduk, jenisAkses, urutan: 0 },
         include: { pegawai: { select: { id: true, nama: true } } },
       });
-      if (!sebelum.some((a) => a.pegawaiId === pegawaiId)) return null;
-      await tx.hakAksesKaryawan.deleteMany({ where: { perusahaanId: noInduk, jenisAkses, pegawaiId } });
-      const nama = (list) => list.map((a) => a.pegawai?.nama).filter(Boolean).sort().join(", ") || "KOSONG";
+      if (sekarang?.pegawaiId !== pegawaiId) return null;
+
+      await tx.hakAksesKaryawan.updateMany({
+        where: { perusahaanId: noInduk, jenisAkses },
+        data: { urutan: { increment: 1 } },
+      });
+      await tx.hakAksesKaryawan.create({
+        data: {
+          perusahaanId: noInduk,
+          jenisAkses,
+          pegawaiId: null,
+          status: STATUS_KOSONG,
+          tanggalDibuat: new Date(),
+          urutan: 0,
+        },
+      });
       await tx.logPerubahanPerusahaan.create({
         data: {
           perusahaanId: noInduk,
           field: `AKSES_${jenisAkses}`,
-          dataLama: nama(sebelum),
-          dataBaru: nama(sebelum.filter((a) => a.pegawaiId !== pegawaiId)),
+          dataLama: sekarang.pegawai?.nama ?? "KOSONG",
+          dataBaru: "KOSONG",
           diubahOleh: userName,
         },
       });
