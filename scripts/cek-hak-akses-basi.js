@@ -14,8 +14,11 @@ const {
 
 assert.strictEqual(ATURAN_HARI, 180);
 // Dicabut menjadi AM, dan AM pula yang boleh diambil tanpa persetujuan.
+// MA boleh diambil langsung; MU dan AM harus lewat persetujuan admin.
+assert.strictEqual(STATUS_AMBIL_LANGSUNG, "MA");
+// Bidang yang dicabut karena basi tidak boleh langsung diambil.
 assert.strictEqual(STATUS_BASI, "AM");
-assert.strictEqual(STATUS_AMBIL_LANGSUNG, "AM");
+assert.notStrictEqual(STATUS_BASI, STATUS_AMBIL_LANGSUNG);
 
 // Hanya "YYYY-MM-DD" yang dibaca; format lain dianggap tidak diketahui.
 assert.strictEqual(dariIso("2026-06-01").toISOString(), "2026-06-01T00:00:00.000Z");

@@ -20,8 +20,8 @@ const prisma = require("./prisma");
 const ATURAN_HARI = 180;
 /** Status yang ditulis saat akses dicabut karena tidak ada daily. */
 const STATUS_BASI = "AM";
-/** Status yang boleh diambil tanpa persetujuan admin. */
-const STATUS_AMBIL_LANGSUNG = "AM";
+/** Status yang boleh diambil tanpa persetujuan admin. MA, bukan AM. */
+const STATUS_AMBIL_LANGSUNG = "MA";
 
 const SEHARI = 24 * 60 * 60 * 1000;
 
