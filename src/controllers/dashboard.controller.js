@@ -52,6 +52,20 @@ function getDayKey(dateStr) {
  *
  * Hasil: { "EE": { env, csr, tsm, epm }, ... } dikunci Pegawai.userData.
  */
+// Sembilan AE yang dipantau di dashboard, urut sesuai permintaan. Mulyadi
+// (MA) seorang Direktur/SUPER_ADMIN, tetap ikut karena memegang akun.
+const KODE_AE_DIPANTAU = [
+  "MA", // Mulyadi Afmar
+  "EE", // Eni Endri Yeni
+  "SL", // Sylvania Permata Sari
+  "NW", // Nuriyah Wulandari
+  "RQ", // Muhammad Rifqi Pambudi
+  "GE", // Gempita Erlintiana
+  "FA", // Nurul Fadila Arista
+  "CF", // Calvin Vadhya Fajar
+  "RN", // Moch Rifqy Nurfaza
+];
+
 const hitungPortofolioAkun = async () => {
   const rows = await prisma.$queryRaw`
     SELECT upper(trim(g."userData")) AS kode, lower(h."jenisAkses") AS bidang,
@@ -59,6 +73,7 @@ const hitungPortofolioAkun = async () => {
       FROM "benefita"."HakAksesKaryawan" h
       JOIN "benefita"."Pegawai" g ON g.id = h."pegawaiId"
      WHERE h."urutan" = 0 AND NULLIF(trim(g."userData"), '') IS NOT NULL
+       AND h."perusahaanId" LIKE 'PR%'
      GROUP BY 1, 2`;
 
   const hasil = {};
@@ -76,16 +91,16 @@ const getMarketingActivity = async (req, res) => {
     const { start: monthStart, end: monthEnd } = getCurrentMonthRange();
 
     const marketingUsers = await prisma.user.findMany({
-      where: {
-        pegawai: { statusAktif: true },
-        OR: [
-          { role: { in: ["MARKETING_STAFF", "MARKETING_SEMENTARA"] } },
-          // Mulyadi (Direktur, SUPER_ADMIN) ikut dimonitor karena memegang akun.
-          { pegawai: { userData: "MA" } },
-        ],
-      },
+      where: { pegawai: { statusAktif: true, userData: { in: KODE_AE_DIPANTAU } } },
       include: { pegawai: true },
     });
+
+    // Urutkan seperti daftar yang diminta, bukan urutan hasil query.
+    marketingUsers.sort(
+      (a, b) =>
+        KODE_AE_DIPANTAU.indexOf(a.pegawai.userData) -
+        KODE_AE_DIPANTAU.indexOf(b.pegawai.userData),
+    );
 
     const pegawaiIds = marketingUsers.map((u) => u.pegawaiId);
 

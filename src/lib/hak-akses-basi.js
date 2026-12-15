@@ -39,8 +39,15 @@ const selisihHari = (sejak, sampai) =>
  * Riwayat tidak pernah ditimpa: tiap pencabutan menambah langkah baru di
  * urutan 0 dan menggeser yang lama, sama seperti approve dan lepas akses.
  */
+// Saklar pencabutan otomatis. Dimatikan atas permintaan, 15 Desember 2026.
+// Hidupkan dengan CABUT_AKSES_BASI=on di .env. Mode dryRun tetap jalan
+// walau saklarnya mati, supaya scripts/cabut-akses-basi.js --dry-run tetap
+// bisa dipakai menghitung dampaknya.
+const AKTIF = (process.env.CABUT_AKSES_BASI || "").trim().toLowerCase() === "on";
+
 const cabutAksesBasi = async (perusahaanId, { dryRun = false, sekarang = new Date() } = {}) => {
   if (!perusahaanId) return [];
+  if (!AKTIF && !dryRun) return [];
 
   const pemegang = await prisma.hakAksesKaryawan.findMany({
     where: { perusahaanId, urutan: 0, pegawaiId: { not: null } },

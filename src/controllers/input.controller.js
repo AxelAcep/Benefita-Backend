@@ -106,6 +106,7 @@ const getPesertaTraining = async (req, res) => {
           select: {
             biayaOnline: true, biayaOffline: true, biayaSertifikasi: true,
             brosur: true, brosurJpg: true, brosurPdf: true, flyerWa: true,
+            tipe: true,
           },
         },
         peserta: {
@@ -231,6 +232,7 @@ const getPesertaTraining = async (req, res) => {
         kota: jadwal.kota,
         batch: jadwal.batch,
         trainer: jadwal.trainer,
+        tipe: jadwal.judulTraining.tipe,
         biayaOnline: jadwal.judulTraining.biayaOnline,
         biayaOffline: jadwal.judulTraining.biayaOffline,
         biayaSertifikasi: jadwal.judulTraining.biayaSertifikasi,
