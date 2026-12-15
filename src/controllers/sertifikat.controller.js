@@ -1,4 +1,5 @@
 const prisma = require("../lib/prisma");
+const { namaInstansiPeserta } = require("../lib/nama-instansi");
 
 const getRekapSertifikat = async (req, res) => {
   try {
@@ -8,10 +9,31 @@ const getRekapSertifikat = async (req, res) => {
       select: { noJadwal: true, judulLengkap: true, kota: true, tglMulai: true, tglSelesai: true },
     });
     if (!jadwal) return res.status(404).json({ message: "Jadwal training tidak ditemukan." });
-    const rows = await prisma.sertifikatPelatihan.findMany({
+    const baris = await prisma.sertifikatPelatihan.findMany({
       where: { noJadwal },
       orderBy: [{ noSertifikat: { sort: "asc", nulls: "last" } }, { id: "asc" }],
+      include: {
+        pesertaTraining: {
+          select: {
+            namaPerusahaanBiodata: true,
+            namaPerusahaan: true,
+            instansi: true,
+            perusahaan: { select: { company: true } },
+          },
+        },
+      },
     });
+
+    // Sertifikat memakai nama instansi yang ditulis peserta di biodata, bukan
+    // nama perusahaan di database. Baris lama tanpa kaitan peserta tetap
+    // memakai instansi yang tersimpan pada sertifikatnya.
+    const rows = baris.map(({ pesertaTraining, ...row }) => ({
+      ...row,
+      instansi: pesertaTraining
+        ? (namaInstansiPeserta(pesertaTraining) ?? row.instansi)
+        : row.instansi,
+    }));
+
     res.json({ data: {
       jadwal,
       pelatihan: rows.filter((row) => row.ujian !== "Ujian"),
