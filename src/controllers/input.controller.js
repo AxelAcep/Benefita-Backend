@@ -898,6 +898,7 @@ const updateBiodataPeserta = async (req, res) => {
       tanggalLahir,
       jenisKelamin,
       namaPerusahaanBiodata,
+      alamat,
       jabatan,
       bidang,
       email,
@@ -934,6 +935,8 @@ const updateBiodataPeserta = async (req, res) => {
     if (namaPerusahaanBiodata !== undefined)
       dataUpdate.namaPerusahaanBiodata =
         String(namaPerusahaanBiodata).trim() || null;
+    // Alamat yang ditulis peserta menimpa alamat lama pada barisnya.
+    if (alamat !== undefined) dataUpdate.alamat = alamat;
     if (nama !== undefined) dataUpdate.nama = nama;
     if (tempatLahir !== undefined) dataUpdate.tempatLahir = tempatLahir;
     if (tanggalLahir !== undefined)
@@ -992,6 +995,7 @@ const getBiodataPeserta = async (req, res) => {
         bidang: true,
         email: true,
         noHp: true,
+        alamat: true,
         noIndukPerusahaan: true,
         namaPerusahaanBiodata: true,
         biodataTglIsi: true,
