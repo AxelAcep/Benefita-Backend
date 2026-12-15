@@ -835,6 +835,9 @@ const getJudulTraining = async (req, res) => {
           biayaOffline: true,
           batch: true,
           brosur: true,
+          brosurJpg: true,
+          brosurPdf: true,
+          flyerWa: true,
         },
       }),
     ]);

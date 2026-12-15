@@ -103,7 +103,10 @@ const getPesertaTraining = async (req, res) => {
         batch: true,
         trainer: true,
         judulTraining: {
-          select: { biayaOnline: true, biayaOffline: true, biayaSertifikasi: true, brosur: true },
+          select: {
+            biayaOnline: true, biayaOffline: true, biayaSertifikasi: true,
+            brosur: true, brosurJpg: true, brosurPdf: true, flyerWa: true,
+          },
         },
         peserta: {
           where: { status: "FIX" },
@@ -231,7 +234,14 @@ const getPesertaTraining = async (req, res) => {
         biayaOnline: jadwal.judulTraining.biayaOnline,
         biayaOffline: jadwal.judulTraining.biayaOffline,
         biayaSertifikasi: jadwal.judulTraining.biayaSertifikasi,
-        brosur: jadwal.judulTraining.brosur,
+        // Berkas di server sendiri lebih dulu; tautan Drive lama jadi cadangan.
+        brosur:
+          jadwal.judulTraining.brosurPdf ??
+          jadwal.judulTraining.brosurJpg ??
+          jadwal.judulTraining.brosur,
+        brosurJpg: jadwal.judulTraining.brosurJpg,
+        brosurPdf: jadwal.judulTraining.brosurPdf,
+        flyerWa: jadwal.judulTraining.flyerWa,
         pesertaFixOffline,
         pesertaFixOnline,
         pesertaFix,

@@ -644,7 +644,12 @@ model JudulTraining {
   biayaOnline   Int
   biayaSertifikasi Int?
   batch         Int
-  brosur        String? // path/url file brosur
+  brosur        String? // path/url file brosur (kolom lama, tautan Drive)
+  /// Tiga macam materi per judul, disimpan di server sendiri
+  /// (uploads/brosur/...), bukan tautan Drive yang minta izin saat diunduh.
+  brosurJpg     String?
+  brosurPdf     String?
+  flyerWa       String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
