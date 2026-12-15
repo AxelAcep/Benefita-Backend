@@ -1,6 +1,7 @@
 const { Prisma } = require("@prisma/client");
 const { ambilIzin } = require("../middlewares/permission.middleware");
 const prisma = require("../lib/prisma");
+const { cabutAksesBasi, STATUS_AMBIL_LANGSUNG } = require("../lib/hak-akses-basi");
 const PRIORITAS_LETTERS = ["A", "B", "C", "D", "E"];
 
 /**
@@ -1067,6 +1068,15 @@ const getHakAksesPerusahaan = async (req, res) => {
     // satu orang pada satu waktu; pemegang sekarang adalah baris urutan 0.
     // Baris ber-status (MA/MU/AM/-) berarti bidangnya sedang tidak dipegang
     // siapa pun sejak tanggal itu. Lihat migration-script/hak-akses-migrate.js.
+    // Bidang yang pemegangnya sudah 180 hari tanpa daily dicabut lebih dulu,
+    // supaya yang tampil memang keadaan sekarang. Kegagalan di sini tidak
+    // boleh menjatuhkan halaman: pembacaan tetap diteruskan.
+    try {
+      await cabutAksesBasi(perusahaanId);
+    } catch (err) {
+      console.error("[cabutAksesBasi]", err.message);
+    }
+
     const akses = await prisma.hakAksesKaryawan.findMany({
       where: { perusahaanId },
       select: {
@@ -1091,6 +1101,17 @@ const getHakAksesPerusahaan = async (req, res) => {
       orderBy: [{ jenisAkses: "asc" }, { urutan: "asc" }],
     });
 
+    // Permohonan yang masih menunggu keputusan milik akun yang login.
+    // Dipakai halaman detail untuk menyembunyikan bidang yang sudah diajukan
+    // dan menampilkan apa yang sedang ditunggu.
+    const permohonanSaya = req.user?.pegawaiId
+      ? await prisma.permohonanHakAkses.findMany({
+          where: { perusahaanId, pegawaiId: req.user.pegawaiId, terima: null },
+          select: { id: true, jenisAkses: true, tanggal: true },
+          orderBy: { tanggal: "desc" },
+        })
+      : [];
+
     // ── Format response ──
     const response = {
       perusahaanId: perusahaan.noInduk,
@@ -1113,8 +1134,9 @@ const getHakAksesPerusahaan = async (req, res) => {
       // Jenis akses yang dipegang akun yang login SAAT INI, untuk tombol
       // Lepas Hak Akses. Langkah riwayat lama tidak dihitung.
       aksesSaya: [...new Set(akses
-        .filter((item) => item.urutan === 0 && req.user?.pegawaiId && item.pegawai?.id === req.user.pegawaiId)
+        .filter((item) => item.urutan === 0 && item.status === null && req.user?.pegawaiId && item.pegawai?.id === req.user.pegawaiId)
         .map((item) => item.jenisAkses))],
+      permohonanSaya,
     };
 
     return res.status(200).json(response);
@@ -1707,6 +1729,14 @@ const createPermohonanHakAkses = async (req, res) => {
     if (!perusahaan)
       return res.status(404).json({ message: "Perusahaan tidak ditemukan." });
 
+    // Pemegang yang sudah basi dilepas dulu, supaya bidang yang seharusnya
+    // sudah bebas tidak terbaca masih terisi.
+    try {
+      await cabutAksesBasi(perusahaanId);
+    } catch (err) {
+      console.error("[cabutAksesBasi]", err.message);
+    }
+
     const pendingExist = await prisma.permohonanHakAkses.findFirst({
       where: { perusahaanId, pegawaiId, jenisAkses, terima: null },
     });
@@ -1740,15 +1770,62 @@ const createPermohonanHakAkses = async (req, res) => {
         .json({ message: `Slot ${jenisAkses} di perusahaan ini sudah penuh.` });
     }
 
-    const permohonan = await prisma.permohonanHakAkses.create({
-      data: { perusahaanId, pegawaiId, jenisAkses },
-      include: {
-        perusahaan: { select: { noInduk: true, company: true } },
-        pegawai: { select: { id: true, nama: true } },
-      },
+    // Status bidang menentukan jalurnya. AM berarti bidang bebas: pemohon
+    // langsung memegangnya, tanpa admin. MA dan MU tetap menunggu keputusan.
+    const bidangSekarang = await prisma.hakAksesKaryawan.findFirst({
+      where: { perusahaanId, jenisAkses, urutan: 0 },
+      select: { status: true },
+    });
+    const langsung = bidangSekarang?.status === STATUS_AMBIL_LANGSUNG;
+
+    const permohonan = await prisma.$transaction(async (tx) => {
+      const dibuat = await tx.permohonanHakAkses.create({
+        data: langsung
+          ? {
+              perusahaanId,
+              pegawaiId,
+              jenisAkses,
+              terima: true,
+              // Tidak ada pemroses: keputusannya aturan, bukan orang.
+              tanggalKeputusan: new Date(),
+            }
+          : { perusahaanId, pegawaiId, jenisAkses },
+        include: {
+          perusahaan: { select: { noInduk: true, company: true } },
+          pegawai: { select: { id: true, nama: true } },
+        },
+      });
+
+      if (!langsung) return dibuat;
+
+      // Langkah riwayat baru, sama seperti jalur approve.
+      await tx.hakAksesKaryawan.updateMany({
+        where: { perusahaanId, jenisAkses },
+        data: { urutan: { increment: 1 } },
+      });
+      await tx.hakAksesKaryawan.create({
+        data: {
+          perusahaanId,
+          jenisAkses,
+          pegawaiId,
+          tanggalDibuat: new Date(),
+          urutan: 0,
+        },
+      });
+      await tx.logPerubahanPerusahaan.create({
+        data: {
+          perusahaanId,
+          field: `AKSES_${jenisAkses}`,
+          dataLama: STATUS_AMBIL_LANGSUNG,
+          dataBaru: dibuat.pegawai?.nama ?? pegawaiId,
+          diubahOleh: dibuat.pegawai?.nama ?? "sistem",
+        },
+      });
+
+      return dibuat;
     });
 
-    return res.status(201).json(permohonan);
+    return res.status(201).json({ ...permohonan, langsung });
   } catch (err) {
     console.error("[createPermohonanHakAkses error]", err);
     return res.status(500).json({ message: "Terjadi kesalahan server." });

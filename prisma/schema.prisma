@@ -5,6 +5,11 @@ datasource db {
 
 generator client {
   provider = "prisma-client-js"
+  // Server produksi (cPanel) memakai engine debian-openssl-1.1.x, laptop
+  // memakai rhel-openssl-3.0.x. Keduanya disebut di sini supaya client yang
+  // digenerate di laptop bisa dipakai apa adanya di server, tanpa menjalankan
+  // prisma generate di sana — perintah itu menghabiskan jatah CPU cPanel.
+  binaryTargets = ["native", "debian-openssl-1.1.x"]
 }
 
 /// Role pengguna. Dulu enum RoleStatus, jadi tidak bisa ditambah tanpa
@@ -825,6 +830,15 @@ model PesertaTraining {
   finalTgl     DateTime?
   finalOleh    String?
   pegawaiFinal Pegawai?  @relation("PesertaFinalOleh", fields: [finalOleh], references: [id])
+
+  /// Nama perusahaan yang ditulis peserta sendiri di formulir biodata.
+  /// Mengikat tetap lewat noIndukPerusahaan; kolom ini hanya dipakai untuk
+  /// cetak dan formulir (sertifikat, rekap, invoice) dan tidak menimpa nama
+  /// perusahaan di database.
+  namaPerusahaanBiodata String?
+  /// Kapan peserta mengisi formulir biodata. Terisi berarti formulirnya
+  /// terkunci: peserta hanya boleh mengisi satu kali.
+  biodataTglIsi         DateTime?
 
   // Timestamps
   tglInput  DateTime @default(now())

@@ -1,5 +1,7 @@
 
 const prisma = require("../lib/prisma");
+const { izinPeserta, pemilikPeserta } = require("../lib/peserta-akses");
+const { namaInstansiPeserta } = require("../lib/nama-instansi");
 
 // ─────────────────────────────────────────────
 // GET LIST PESERTA BY JADWAL
@@ -194,6 +196,8 @@ const getPesertaTraining = async (req, res) => {
         catatan: true,
         tglInput: true,
         tglUpdate: true,
+        namaPerusahaanBiodata: true,
+        biodataTglIsi: true,
         pegawaiInput: { select: { id: true, nama: true } },
         pegawaiUpdate: { select: { id: true, nama: true } },
         pegawaiKonfirmasi: { select: { id: true, nama: true } },
@@ -266,7 +270,6 @@ const createPesertaTraining = async (req, res) => {
       catatan,
       industri,
       status,
-      ownEnv,
       metode,
       noIndukPerusahaan,
       accExecutive,
@@ -284,6 +287,9 @@ const createPesertaTraining = async (req, res) => {
       noInvoice,
       noKwitansi,
     } = req.body;
+
+    // Own Env tidak pernah diterima dari form: diturunkan dari pemegang hak
+    // akses perusahaan pada bidang yang sama dengan tipe pelatihannya.
 
     const fileBuktiPembayaran =
       req.files?.fileBuktiPembayaran?.[0]?.path ?? null;
@@ -332,6 +338,8 @@ const createPesertaTraining = async (req, res) => {
     if (!nama) {
       return res.status(400).json({ message: "Nama peserta wajib diisi." });
     }
+
+    const ownEnv = (await pemilikPeserta({ noJadwal, noIndukPerusahaan })).kode;
 
     const data = await prisma.pesertaTraining.create({
       data: {
@@ -424,7 +432,6 @@ const updatePesertaTraining = async (req, res) => {
       catatan,
       industri,
       status,
-      ownEnv,
       metode,
       noIndukPerusahaan,
       accExecutive,
@@ -481,8 +488,27 @@ const updatePesertaTraining = async (req, res) => {
     const filePendaftaran =
       req.files?.filePendaftaran?.[0]?.path ?? existing.filePendaftaran;
 
+    // Siapa yang boleh mengubah peserta ini: Admin, Super Admin, Finance,
+    // Acc. Executive-nya, dan pemegang hak akses perusahaan pada bidang yang
+    // sama dengan tipe pelatihan (Own Env). Selain itu baca-saja.
+    const izin = await izinPeserta(req.user, existing);
+    if (!izin.bolehEdit) {
+      return res.status(403).json({
+        message:
+          "Peserta ini hanya dapat diubah oleh pemiliknya, Acc. Executive, Finance, Admin atau Super Admin.",
+      });
+    }
+
     // Validasi perusahaan jika diganti
-    if (noIndukPerusahaan && noIndukPerusahaan !== existing.noIndukPerusahaan) {
+    const gantiPerusahaan =
+      Boolean(noIndukPerusahaan) && noIndukPerusahaan !== existing.noIndukPerusahaan;
+    if (gantiPerusahaan) {
+      if (!izin.bolehUbahPerusahaan) {
+        return res.status(403).json({
+          message:
+            "Perusahaan / Instansi peserta hanya dapat diubah oleh Admin atau Super Admin.",
+        });
+      }
       const perusahaan = await prisma.tabPerusahaan.findUnique({
         where: { noInduk: noIndukPerusahaan },
       });
@@ -490,6 +516,14 @@ const updatePesertaTraining = async (req, res) => {
         return res.status(404).json({ message: "Perusahaan tidak ditemukan." });
       }
     }
+
+    // Own Env selalu diturunkan ulang, tidak pernah dari form.
+    const ownEnv = (
+      await pemilikPeserta({
+        noJadwal: existing.noJadwal,
+        noIndukPerusahaan: noIndukPerusahaan ?? existing.noIndukPerusahaan,
+      })
+    ).kode;
 
     // accExecutive menentukan sales mana yang dikreditkan atas peserta ini.
     // Tanpa penjagaan, siapa pun yang punya izin input:update bisa menimpanya
@@ -538,7 +572,7 @@ const updatePesertaTraining = async (req, res) => {
         catatan: catatan ?? existing.catatan,
         industri: industri ?? existing.industri,
         status: status ?? existing.status,
-        ownEnv: ownEnv ?? existing.ownEnv,
+        ownEnv,
         metode: metode ?? existing.metode,
         accExecutive: bolehUbahAccExecutive
           ? (accExecutive ?? existing.accExecutive)
@@ -727,11 +761,7 @@ const createPesertaUjiFromTraining = async (req, res) => {
       data: {
         pesertaTrainingId: peserta.id,
         nama: peserta.nama,
-        instansi:
-          peserta.perusahaan?.company ??
-          peserta.namaPerusahaan ??
-          peserta.instansi ??
-          null,
+        instansi: namaInstansiPeserta(peserta),
         email: peserta.email,
         wa: peserta.noHp ?? peserta.noTelp ?? null,
         skemaId: parsedSkemaId,
@@ -798,12 +828,42 @@ const getPesertaTrainingById = async (req, res) => {
         .json({ message: "Peserta Training tidak ditemukan." });
     }
 
+    // Dipakai form peserta untuk menentukan field mana yang baca-saja.
+    // Penegakannya tetap di updatePesertaTraining, bukan di sini.
+    const izin = await izinPeserta(req.user, data);
+
     const result = {
       ...data,
       sisa: (data.hargaTotal ?? 0) - (data.bayar ?? 0),
+      bolehEdit: izin.bolehEdit,
+      bolehUbahPerusahaan: izin.bolehUbahPerusahaan,
+      bolehKonfirmasi: izin.bolehKonfirmasi,
     };
 
     res.status(200).json({ data: result });
+  } catch (error) {
+    res
+      .status(500)
+      .json({ message: "Internal server error.", error: error.message });
+  }
+};
+
+/**
+ * Pilihan Acc. Executive: marketing yang masih aktif. Nilainya kode dua huruf
+ * (Pegawai.userData), sama dengan yang tersimpan di PesertaTraining.
+ */
+const getAccExecutiveOptions = async (_req, res) => {
+  try {
+    const data = await prisma.pegawai.findMany({
+      where: {
+        statusAktif: true,
+        departemen: { equals: "Marketing", mode: "insensitive" },
+        NOT: { userData: null },
+      },
+      select: { id: true, nama: true, userData: true, jabatan: true },
+      orderBy: { nama: "asc" },
+    });
+    res.status(200).json({ data });
   } catch (error) {
     res
       .status(500)
@@ -825,7 +885,7 @@ const updateBiodataPeserta = async (req, res) => {
       tempatLahir,
       tanggalLahir,
       jenisKelamin,
-      noIndukPerusahaan,
+      namaPerusahaanBiodata,
       jabatan,
       bidang,
       email,
@@ -842,24 +902,31 @@ const updateBiodataPeserta = async (req, res) => {
         .json({ message: "Peserta Training tidak ditemukan." });
     }
 
-    if (noIndukPerusahaan !== undefined) {
-      const perusahaan = await prisma.tabPerusahaan.findUnique({
-        where: { noInduk: noIndukPerusahaan },
+    // Satu kali isi. Formulir ini terbuka tanpa login, jadi penguncian harus
+    // di sini, bukan hanya di halamannya.
+    if (existing.biodataTglIsi) {
+      return res.status(409).json({
+        message: "Biodata sudah pernah diisi dan tidak dapat diubah lagi.",
       });
-      if (!perusahaan) {
-        return res.status(400).json({ message: "Perusahaan tidak ditemukan." });
-      }
     }
 
-    const dataUpdate = {};
+    const dataUpdate = {
+      // Peserta tidak pernah mengganti perusahaan yang terikat di database;
+      // yang ia tulis hanya dipakai untuk cetak dan formulir.
+      biodataTglIsi: new Date(),
+      // "Update oleh" kosong berarti perubahan terakhir datang dari peserta,
+      // bukan pegawai. Halaman input menampilkannya sebagai "peserta".
+      updateOleh: null,
+    };
 
+    if (namaPerusahaanBiodata !== undefined)
+      dataUpdate.namaPerusahaanBiodata =
+        String(namaPerusahaanBiodata).trim() || null;
     if (nama !== undefined) dataUpdate.nama = nama;
     if (tempatLahir !== undefined) dataUpdate.tempatLahir = tempatLahir;
     if (tanggalLahir !== undefined)
       dataUpdate.tanggalLahir = tanggalLahir ? new Date(tanggalLahir) : null;
     if (jenisKelamin !== undefined) dataUpdate.jenisKelamin = jenisKelamin;
-    if (noIndukPerusahaan !== undefined)
-      dataUpdate.noIndukPerusahaan = noIndukPerusahaan;
     if (jabatan !== undefined) dataUpdate.jabatan = jabatan;
     if (bidang !== undefined) dataUpdate.bidang = bidang;
     if (email !== undefined) dataUpdate.email = email;
@@ -914,6 +981,8 @@ const getBiodataPeserta = async (req, res) => {
         email: true,
         noHp: true,
         noIndukPerusahaan: true,
+        namaPerusahaanBiodata: true,
+        biodataTglIsi: true,
         perusahaan: {
           select: {
             noInduk: true,
@@ -931,7 +1000,9 @@ const getBiodataPeserta = async (req, res) => {
         .json({ message: "Peserta Training tidak ditemukan." });
     }
 
-    res.status(200).json({ data });
+    // Formulir hanya boleh diisi satu kali; halaman memakai penanda ini untuk
+    // menampilkan keadaan terkunci alih-alih formulir kosong.
+    res.status(200).json({ data: { ...data, sudahIsi: data.biodataTglIsi !== null } });
   } catch (error) {
     res
       .status(500)
@@ -1130,6 +1201,7 @@ module.exports = {
   updatePesertaTraining,
   createPesertaTraining,
   getPesertaTrainingById,
+  getAccExecutiveOptions,
   updateStatusFinalPeserta,
   getSkemaKualifikasiOptions,
   createPesertaUjiFromTraining,

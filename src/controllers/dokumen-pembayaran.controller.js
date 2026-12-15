@@ -1,4 +1,5 @@
 const { Prisma } = require("@prisma/client");
+const { namaInstansiPeserta } = require("../lib/nama-instansi");
 const prisma = require("../lib/prisma");
 const ROMAN=['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
 const moneyFields=['harga','ppn','diskon','total','dibayar','subtotal','pph23'];
@@ -15,7 +16,7 @@ function params(req){const id=Number(req.params.id),jenis=req.params.jenis;if(!N
 async function peserta(db,par){const p=await db.pesertaTraining.findFirst({where:{id:par.id,noJadwal:par.noJadwal},include:{perusahaan:true,jadwalTraining:true}});if(!p)fail(404,'Peserta tidak terdaftar pada jadwal ini.');return p;}
 function draft(p,jenis){const j=p.jadwalTraining;return{
   nomor:(jenis==='invoice'?p.noInvoice:p.noKwitansi)||'',tanggal:jenis==='invoice'&&p.tanggalInvoice?wibDate(p.tanggalInvoice):jenis==='kwitansi'&&p.tglBayar?wibDate(p.tglBayar):wibDate(),
-  noPO:'',namaPeserta:p.nama,instansi:p.perusahaan?.company||p.namaPerusahaan||p.instansi||'',alamat:p.perusahaan?.alamat||p.alamat||'',
+  noPO:'',namaPeserta:p.nama,instansi:namaInstansiPeserta(p)||'',alamat:p.perusahaan?.alamat||p.alamat||'',
   kode:j.kodePelatihan,judul:j.judulLengkap,kota:j.kota,periode:[...new Set([dateLabel(j.tglMulai),dateLabel(j.tglSelesai)].filter(Boolean))].join(' – '),
   harga:String(p.biaya??j.biaya??0),ppn:String(p.ppn??0),diskon:String(p.diskon??0),total:String(p.hargaTotal??0),dibayar:String(p.bayar??0),administrasi:'',jabatan:'',
   jumlahPeserta:'1',subtotal:'0',pph23:'0',

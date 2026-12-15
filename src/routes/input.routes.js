@@ -7,6 +7,7 @@ const {
   updatePesertaTraining,
   createPesertaTraining,
   getPesertaTrainingById,
+  getAccExecutiveOptions,
   updateStatusFinalPeserta,
   getSkemaKualifikasiOptions,
   createPesertaUjiFromTraining,
@@ -33,6 +34,7 @@ router.put("/jadwal/:noJadwal/rekap-sertifikat/:id", authMiddleware, authorize("
 router.get("/jadwal/:noJadwal/peserta", authMiddleware, authorize("input", "read"), getPesertaTraining);
 router.get("/jadwal/:noJadwal/pindah-peserta", authMiddleware, authorize("input", "read"), getRencanaPindahPeserta);
 router.post("/jadwal/:noJadwal/pindah-peserta", authMiddleware, authorize("input", "update"), pindahPeserta);
+router.get("/acc-executive/list", authMiddleware, authorize("input", "read"), getAccExecutiveOptions);
 router.get("/peserta/:id", authMiddleware, authorize("input", "read"), getPesertaTrainingById);
 router.post(
   "/jadwal/:noJadwal/peserta",

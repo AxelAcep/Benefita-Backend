@@ -1,5 +1,6 @@
 
 const prisma = require("../lib/prisma");
+const { izinPeserta } = require("../lib/peserta-akses");
 const { rentangId } = require("../services/surat.service");
 
 // Daily otomatis saat surat konfirmasi disimpan, meniru sistem lama: satu
@@ -196,6 +197,16 @@ const createKonfirmasi = async (req, res) => {
       return res
         .status(404)
         .json({ message: "Peserta Training tidak ditemukan." });
+    }
+
+    // Konfirmasi hanya oleh pemilik peserta (pemegang hak akses perusahaan
+    // pada bidang yang sama dengan tipe pelatihan), Admin, atau Super Admin.
+    const izin = await izinPeserta(req.user, peserta);
+    if (!izin.bolehKonfirmasi) {
+      return res.status(403).json({
+        message:
+          "Konfirmasi hanya dapat dibuat oleh pemilik peserta, Admin, atau Super Admin.",
+      });
     }
 
     const resolvedInstansi = await resolveInstansi(
@@ -396,6 +407,19 @@ const updateKonfirmasi = async (req, res) => {
       kontak,
       noIndukInstansi,
     } = req.body;
+
+    // Penjagaan sama dengan createKonfirmasi: pemilik peserta, Admin,
+    // Super Admin. Surat ini mengubah harga peserta juga.
+    const pesertaKonf = await prisma.pesertaTraining.findUnique({
+      where: { id: existing.pesertaTrainingId },
+      select: { noJadwal: true, noIndukPerusahaan: true, accExecutive: true },
+    });
+    if (pesertaKonf && !(await izinPeserta(req.user, pesertaKonf)).bolehKonfirmasi) {
+      return res.status(403).json({
+        message:
+          "Konfirmasi hanya dapat diubah oleh pemilik peserta, Admin, atau Super Admin.",
+      });
+    }
 
     let harga, lokasi;
     try { harga = bacaHarga(req.body); lokasi = bacaLokasi(req.body); } catch (e) { return res.status(400).json({ message: e.message }); }

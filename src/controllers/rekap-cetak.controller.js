@@ -28,7 +28,9 @@ function jumlahHari(tglMulai, tglSelesai) {
 }
 
 /** Nama instansi peserta: master perusahaan dulu, lalu teks manual. */
-const namaInstansi = (p) => teks(p.perusahaan?.company || p.namaPerusahaan || p.instansi) || "-";
+const { namaInstansiPeserta } = require("../lib/nama-instansi");
+// Nama yang ditulis peserta di biodata menang atas nama di database.
+const namaInstansi = (p) => teks(namaInstansiPeserta(p)) || "-";
 
 async function ambilJadwal(noJadwal) {
   return prisma.jadwalTraining.findUnique({
@@ -48,6 +50,7 @@ async function ambilPeserta(noJadwal) {
     select: {
       id: true, nama: true, jabatan: true, alamat: true, email: true,
       noTelp: true, noFax: true, noHp: true, namaPerusahaan: true, instansi: true,
+      namaPerusahaanBiodata: true,
       perusahaan: { select: { company: true } },
     },
   });
