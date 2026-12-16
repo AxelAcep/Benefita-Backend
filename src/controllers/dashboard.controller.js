@@ -16,21 +16,6 @@ function getCurrentWeekRange() {
   return { monday, friday };
 }
 
-function getCurrentMonthRange() {
-  const now = new Date();
-  const start = new Date(now.getFullYear(), now.getMonth(), 1);
-  const end = new Date(
-    now.getFullYear(),
-    now.getMonth() + 1,
-    0,
-    23,
-    59,
-    59,
-    999,
-  );
-  return { start, end };
-}
-
 function getDayKey(dateStr) {
   const day = new Date(dateStr).getDay();
   return ["minggu", "senin", "selasa", "rabu", "kamis", "jumat", "sabtu"][day];
@@ -85,10 +70,49 @@ const hitungPortofolioAkun = async () => {
   return hasil;
 };
 
+// ponytail: target tetap 20 daily per AE per hari (label kartu dashboard);
+// pindahkan ke tabel pengaturan kalau angkanya mulai berubah-ubah.
+const TARGET_HARIAN = 20;
+const HARI_MS = 24 * 60 * 60 * 1000;
+/** "YYYY-MM-DD" kalender WIB, format yang sama dengan DailyActivity.tanggal. */
+const tglWib = (ms) => wibCalendarDate(ms).toISOString().slice(0, 10);
+
+/**
+ * Hitungan chart dari daftar daily (tanggal "YYYY-MM-DD"), relatif ke `sekarangMs`:
+ * hariIni, mingguan = 4 jendela 7 hari bergulir (terlama dulu, terakhir berakhir hari ini),
+ * tren = 30 hari terakhir per tanggal.
+ */
+const hitungTrenDaily = (daftarTanggal, sekarangMs) => {
+  const mundur = (n) => tglWib(sekarangMs - n * HARI_MS);
+  const perTgl = {};
+  for (const t of daftarTanggal) perTgl[t] = (perTgl[t] || 0) + 1;
+  const jumlah = (dari, sampai) => {
+    let n = 0;
+    for (let i = dari; i >= sampai; i--) n += perTgl[mundur(i)] || 0;
+    return n;
+  };
+  return {
+    hariIni: perTgl[mundur(0)] || 0,
+    mingguan: [jumlah(27, 21), jumlah(20, 14), jumlah(13, 7), jumlah(6, 0)],
+    tren: Array.from({ length: 30 }, (_, i) => {
+      const tanggal = mundur(29 - i);
+      return { tanggal, val: perTgl[tanggal] || 0 };
+    }),
+  };
+};
+
 const getMarketingActivity = async (req, res) => {
   try {
     const { monday, friday } = getCurrentWeekRange();
-    const { start: monthStart, end: monthEnd } = getCurrentMonthRange();
+    const sekarangMs = Date.now();
+    const kiniWib = wibCalendarDate(sekarangMs);
+    const thn = kiniWib.getUTCFullYear();
+    const bln = kiniWib.getUTCMonth();
+    // Tiga bulan terakhir (termasuk bulan berjalan), batas bulan kalender WIB.
+    const tigaBulan = [2, 1, 0].map((m) => {
+      const awal = startOfWibMonth(thn, bln - m);
+      return { awal, akhir: startOfWibMonth(thn, bln - m + 1), label: BULAN_PENDEK_ID[wibCalendarDate(awal).getUTCMonth()] };
+    });
 
     const marketingUsers = await prisma.user.findMany({
       where: { pegawai: { statusAktif: true, userData: { in: KODE_AE_DIPANTAU } } },
@@ -107,12 +131,14 @@ const getMarketingActivity = async (req, res) => {
     const mondayStr = monday.toISOString().split("T")[0];
     const fridayStr = friday.toISOString().split("T")[0];
 
-    const [weekActivities, portofolio, jadwalList] = await Promise.all([
+    const [weekActivities, portofolio, jadwalList, updatePerNama] = await Promise.all([
+      // 30 hari ke belakang sudah mencakup Senin–Jumat minggu ini.
       prisma.dailyActivity.findMany({
         where: {
           pegawaiId: { in: pegawaiIds },
-          tanggal: { gte: mondayStr, lte: fridayStr },
+          tanggal: { gte: tglWib(sekarangMs - 29 * HARI_MS) },
         },
+        select: { pegawaiId: true, tanggal: true },
       }),
       hitungPortofolioAkun(),
       prisma.jadwalTraining.findMany({
@@ -120,18 +146,27 @@ const getMarketingActivity = async (req, res) => {
           // Nilai yang tersimpan "TENTATIF", bukan "TENTATIVE". Salah eja
           // ini membuat kolom TEN selalu bernilai nol.
           status: { in: ["TERKONFIRMASI", "TENTATIF"] },
-          tglMulai: { gte: monthStart, lte: monthEnd },
+          tglMulai: { gte: tigaBulan[0].awal, lt: tigaBulan[2].akhir },
         },
-        include: { peserta: { select: { accExecutive: true } } },
+        select: { tglMulai: true, peserta: { select: { accExecutive: true, status: true } } },
+      }),
+      // Kolom UPDATE DATA: log perubahan data perusahaan bulan ini.
+      // diubahOleh menyimpan NAMA pegawai.
+      prisma.logPerubahanPerusahaan.groupBy({
+        by: ["diubahOleh"],
+        where: { tanggal: { gte: tigaBulan[2].awal } },
+        _count: { _all: true },
       }),
     ]);
+    const jumlahUpdate = Object.fromEntries(updatePerNama.map((r) => [r.diubahOleh, r._count._all]));
 
     const data = marketingUsers.map((u) => {
       const { pegawai } = u;
 
       const harian = { senin: 0, selasa: 0, rabu: 0, kamis: 0, jumat: 0 };
-      weekActivities
-        .filter((a) => a.pegawaiId === pegawai.id)
+      const milikAE = weekActivities.filter((a) => a.pegawaiId === pegawai.id);
+      milikAE
+        .filter((a) => a.tanggal >= mondayStr && a.tanggal <= fridayStr)
         .forEach((a) => {
           const key = getDayKey(a.tanggal);
           if (key in harian) harian[key]++;
@@ -146,30 +181,41 @@ const getMarketingActivity = async (req, res) => {
       // PesertaTraining.accExecutive menyimpan KODE AE (SL, EE, NW, ...),
       // bukan nama lengkap. Versi lama membandingkannya dengan pegawai.nama,
       // yang tidak pernah cocok, sehingga Fix dan Ten selalu nol.
-      let fix = 0;
-      let ten = 0;
+      // Jumlah PESERTA milik AE ini per bulan menurut status peserta
+      // (sama dengan kolom Ten/Fix kalender). Dulu yang dihitung status
+      // jadwal "TENTATIF", yang tidak pernah dipakai, jadi TEN selalu 0.
+      const bulanan = { label: tigaBulan.map((b) => b.label), ten: [0, 0, 0], fix: [0, 0, 0] };
       jadwalList.forEach((j) => {
         if (!kode) return;
-        const isAE = j.peserta.some(
-          (p) => (p.accExecutive || "").trim().toUpperCase() === kode,
-        );
-        if (!isAE) return;
-        if (j.status === "TERKONFIRMASI") fix++;
-        if (j.status === "TENTATIF") ten++;
+        const i = tigaBulan.findIndex((b) => j.tglMulai >= b.awal && j.tglMulai < b.akhir);
+        if (i < 0) return;
+        for (const p of j.peserta) {
+          if ((p.accExecutive || "").trim().toUpperCase() !== kode) continue;
+          const st = (p.status || "").trim().toUpperCase();
+          if (st === "FIX") bulanan.fix[i]++;
+          else if (st === "TENTATIF") bulanan.ten[i]++;
+        }
       });
+
+      const { hariIni, mingguan } = hitungTrenDaily(milikAE.map((a) => a.tanggal), sekarangMs);
 
       return {
         initial: pegawai.nama.charAt(0).toUpperCase(),
         name: pegawai.nama,
+        jabatan: pegawai.jabatan ?? "-",
         ...harian,
-        fix,
-        ten,
+        fix: bulanan.fix[2],
+        ten: bulanan.ten[2],
         ...kategori,
-        updateData: 0,
+        updateData: jumlahUpdate[pegawai.nama] ?? 0,
+        hariIni,
+        mingguan,
+        bulanan,
       };
     });
 
-    res.json({ success: true, data });
+    const { tren } = hitungTrenDaily(weekActivities.map((a) => a.tanggal), sekarangMs);
+    res.json({ success: true, data, targetHarian: TARGET_HARIAN, tren });
   } catch (err) {
     console.error(err);
     res.status(500).json({ success: false, message: err.message });
@@ -716,6 +762,7 @@ const getJadwalTahunan = async (req, res) => {
 };
 
 module.exports = {
+  hitungTrenDaily,
   getPesertaBulanan,
   getFlyerJadwal,
   getJadwalTahunan,
