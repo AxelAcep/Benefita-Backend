@@ -482,9 +482,15 @@ const getKalenderTraining = async (req, res) => {
 
       const ten = j.peserta.filter((p) => p.status === "TENTATIF").length;
       const fix = j.peserta.filter((p) => p.status === "FIX").length;
-      // Peserta "Refresh & Ujian" (PesertaTraining.ujian), dipisah di sel Ten/Fix.
+      // Peserta refreshment, dipisah di sel Ten/Fix. Masuk ke sini: "Refresh &
+      // Ujian" dan "Ujian" saja. Peserta uji tanpa pelatihan dihitung sebagai
+      // refreshment, bukan pelatihan. "Pel & Ujian" tetap pelatihan.
       // Cocokkan juga penulisan lain: "Ref+Uji", "Refreshment & Uji Kompetensi".
-      const isRefUji = (p) => /ref.*uji/i.test(p.ujian || "");
+      const isRefUji = (p) => {
+        const u = (p.ujian || "").toLowerCase();
+        if (!/uji/.test(u)) return false;
+        return !/pel/.test(u);
+      };
       const tenRefUji = j.peserta.filter(
         (p) => p.status === "TENTATIF" && isRefUji(p),
       ).length;

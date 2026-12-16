@@ -1880,24 +1880,69 @@ const getPermohonanHakAkses = async (req, res) => {
       }),
     ]);
 
-    // Ambil pegawai yang sudah assign di jenis yang sama per permohonan
+    // Konteks untuk pemberi keputusan, diambil sekali untuk seluruh halaman
+    // supaya tidak satu kueri per baris:
+    //   1. keadaan bidang yang diminta sekarang (dipegang siapa / status apa),
+    //   2. bidang apa saja yang sudah dipegang pengaju di perusahaan itu,
+    //   3. berapa perusahaan yang dipegang pengaju secara keseluruhan.
+    const perusahaanIds = [...new Set(data.map((d) => d.perusahaanId))];
+    const pengajuIds = [...new Set(data.map((d) => d.pegawaiId).filter(Boolean))];
+
+    const [aksesPerusahaan, totalPerPengaju] = await Promise.all([
+      perusahaanIds.length
+        ? prisma.hakAksesKaryawan.findMany({
+            where: { perusahaanId: { in: perusahaanIds }, urutan: 0 },
+            select: {
+              perusahaanId: true,
+              jenisAkses: true,
+              status: true,
+              pegawai: { select: { id: true, nama: true } },
+            },
+          })
+        : [],
+      pengajuIds.length
+        ? prisma.hakAksesKaryawan.groupBy({
+            by: ["pegawaiId"],
+            where: { pegawaiId: { in: pengajuIds }, urutan: 0 },
+            _count: { _all: true },
+          })
+        : [],
+    ]);
+
+    const jumlahPerusahaanPengaju = Object.fromEntries(
+      totalPerPengaju.map((r) => [r.pegawaiId, r._count._all]),
+    );
+
     const enriched = await Promise.all(
       data.map(async (item) => {
-        const pegawaiAssigned = await prisma.hakAksesKaryawan.findMany({
-          where: {
-            perusahaanId: item.perusahaanId,
-            jenisAkses: item.jenisAkses,
-            urutan: 0,
-          },
-          include: { pegawai: { select: { id: true, nama: true } } },
-        });
+        const aksesDiSini = aksesPerusahaan.filter(
+          (a) => a.perusahaanId === item.perusahaanId,
+        );
+        const pegawaiAssigned = aksesDiSini
+          .filter((a) => a.jenisAkses === item.jenisAkses)
+          .map((a) => a.pegawai)
+          .filter(Boolean);
+
+        // Keadaan bidang yang diminta: nama pemegang, atau status MA/MU/AM/-
+        // bila sedang kosong.
+        const bidang = aksesDiSini.find((a) => a.jenisAkses === item.jenisAkses);
 
         return {
           id: item.id,
           kodePerusahaan: item.perusahaan.noInduk,
           namaPerusahaan: item.perusahaan.company,
           jenisAkses: item.jenisAkses,
-          pegawaiAssigned: pegawaiAssigned.map((a) => a.pegawai),
+          pegawaiAssigned,
+          /** Status bidang yang diminta: "MA"/"MU"/"AM"/"-" atau null bila dipegang. */
+          statusPosisi: bidang?.pegawai ? null : (bidang?.status ?? null),
+          /** Pemegang bidang yang diminta sekarang, null bila kosong. */
+          pemegangSekarang: bidang?.pegawai ?? null,
+          /** Bidang lain di perusahaan yang sama yang sudah dipegang pengaju. */
+          aksesPengajuDiPerusahaan: aksesDiSini
+            .filter((a) => a.pegawai?.id && a.pegawai.id === item.pegawaiId)
+            .map((a) => a.jenisAkses),
+          /** Berapa perusahaan yang dipegang pengaju, semua bidang. */
+          jumlahPerusahaanPengaju: jumlahPerusahaanPengaju[item.pegawaiId] ?? 0,
           pegawaiPengaju: item.pegawai,
           tanggal: item.tanggal,
           diprosesOleh: item.pemroses,

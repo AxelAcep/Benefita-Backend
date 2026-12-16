@@ -18,6 +18,7 @@ const permissionRoutes = require("./permission.routes");
 const roleRoutes = require("./role.routes");
 const bdoRoutes = require("./bdo.routes");
 const pesertaRoutes = require("./peserta.routes");
+const materiRoutes = require("./materi.routes");
 
 const router = express.Router();
 
@@ -36,6 +37,7 @@ router.use("/konfirmasi", konfirmasiRoutes);
 router.use("/lsp", lspRoutes);
 router.use("/bdo", bdoRoutes);
 router.use("/peserta", pesertaRoutes);
+router.use("/materi", materiRoutes);
 router.use("/jurnal", jurnalRoutes);
 router.use("/permission", permissionRoutes);
 router.use("/role", roleRoutes);

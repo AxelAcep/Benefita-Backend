@@ -93,8 +93,19 @@ const uploadRequestKeuangan = createUpload("uploads/request-keuangan", [
 // parsing lalu dihapus controller-nya.
 const uploadImportJurnal = createUpload("uploads/import-jurnal", [".xlsx", ".xls"]);
 
+// Jadwal tahunan dan flyer bulanan yang diunggah admin. Controller-nya
+// mengganti nama berkasnya menjadi jadwal-tahunan-<tahun> / flyer-<tahun>-<bulan>.
+const uploadMateriAdmin = createUpload("uploads/materi", [
+  ".pdf",
+  ".jpg",
+  ".jpeg",
+  ".png",
+  ".webp",
+]);
+
 module.exports = {
   upload,
+  uploadMateriAdmin,
   uploadPegawai,
   uploadIzin,
   uploadKonfirmasi,
