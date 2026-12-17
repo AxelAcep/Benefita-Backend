@@ -1,26 +1,5 @@
 const prisma = require("../lib/prisma");
 
-function getCurrentWeekRange() {
-  const now = new Date();
-  const day = now.getDay();
-  const diffToMonday = day === 0 ? -6 : 1 - day;
-
-  const monday = new Date(now);
-  monday.setDate(now.getDate() + diffToMonday);
-  monday.setHours(0, 0, 0, 0);
-
-  const friday = new Date(monday);
-  friday.setDate(monday.getDate() + 4);
-  friday.setHours(23, 59, 59, 999);
-
-  return { monday, friday };
-}
-
-function getDayKey(dateStr) {
-  const day = new Date(dateStr).getDay();
-  return ["minggu", "senin", "selasa", "rabu", "kamis", "jumat", "sabtu"][day];
-}
-
 /**
  * Jumlah perusahaan yang akunnya dipegang tiap pegawai SEKARANG, per bidang.
  *
@@ -101,10 +80,19 @@ const hitungTrenDaily = (daftarTanggal, sekarangMs) => {
   };
 };
 
+const HARI_KERJA = ["senin", "selasa", "rabu", "kamis", "jumat"];
+/** Tanggal WIB Senin–Jumat minggu berjalan, "YYYY-MM-DD". Minggu = akhir pekan. */
+const mingguKerja = (sekarangMs) => {
+  const sejakSenin = (wibCalendarDate(sekarangMs).getUTCDay() + 6) % 7;
+  return HARI_KERJA.map((_, i) => tglWib(sekarangMs + (i - sejakSenin) * HARI_MS));
+};
+
+const kodeAE = (teks) => (teks || "").trim().toUpperCase();
+
 const getMarketingActivity = async (req, res) => {
   try {
-    const { monday, friday } = getCurrentWeekRange();
     const sekarangMs = Date.now();
+    const tanggalHarian = mingguKerja(sekarangMs);
     const kiniWib = wibCalendarDate(sekarangMs);
     const thn = kiniWib.getUTCFullYear();
     const bln = kiniWib.getUTCMonth();
@@ -128,9 +116,6 @@ const getMarketingActivity = async (req, res) => {
 
     const pegawaiIds = marketingUsers.map((u) => u.pegawaiId);
 
-    const mondayStr = monday.toISOString().split("T")[0];
-    const fridayStr = friday.toISOString().split("T")[0];
-
     const [weekActivities, portofolio, jadwalList, updatePerNama] = await Promise.all([
       // 30 hari ke belakang sudah mencakup Senin–Jumat minggu ini.
       prisma.dailyActivity.findMany({
@@ -143,9 +128,7 @@ const getMarketingActivity = async (req, res) => {
       hitungPortofolioAkun(),
       prisma.jadwalTraining.findMany({
         where: {
-          // Nilai yang tersimpan "TENTATIF", bukan "TENTATIVE". Salah eja
-          // ini membuat kolom TEN selalu bernilai nol.
-          status: { in: ["TERKONFIRMASI", "TENTATIF"] },
+          ...JADWAL_PUBLIK_AKTIF,
           tglMulai: { gte: tigaBulan[0].awal, lt: tigaBulan[2].akhir },
         },
         select: { tglMulai: true, peserta: { select: { accExecutive: true, status: true } } },
@@ -163,19 +146,15 @@ const getMarketingActivity = async (req, res) => {
     const data = marketingUsers.map((u) => {
       const { pegawai } = u;
 
-      const harian = { senin: 0, selasa: 0, rabu: 0, kamis: 0, jumat: 0 };
       const milikAE = weekActivities.filter((a) => a.pegawaiId === pegawai.id);
-      milikAE
-        .filter((a) => a.tanggal >= mondayStr && a.tanggal <= fridayStr)
-        .forEach((a) => {
-          const key = getDayKey(a.tanggal);
-          if (key in harian) harian[key]++;
-        });
+      const harian = Object.fromEntries(
+        HARI_KERJA.map((hari, i) => [hari, milikAE.filter((a) => a.tanggal === tanggalHarian[i]).length]),
+      );
 
       // Kolom ENV/CSR/TSM/EPM adalah jumlah PERUSAHAAN yang akunnya
       // dipegang AE ini per bidang, bukan jumlah daily. Lihat
       // hitungPortofolioAkun().
-      const kode = (pegawai.userData || "").trim().toUpperCase();
+      const kode = kodeAE(pegawai.userData);
       const kategori = portofolio[kode] ?? { env: 0, csr: 0, tsm: 0, epm: 0 };
 
       // PesertaTraining.accExecutive menyimpan KODE AE (SL, EE, NW, ...),
@@ -190,8 +169,8 @@ const getMarketingActivity = async (req, res) => {
         const i = tigaBulan.findIndex((b) => j.tglMulai >= b.awal && j.tglMulai < b.akhir);
         if (i < 0) return;
         for (const p of j.peserta) {
-          if ((p.accExecutive || "").trim().toUpperCase() !== kode) continue;
-          const st = (p.status || "").trim().toUpperCase();
+          if (kodeAE(p.accExecutive) !== kode) continue;
+          const st = kodeAE(p.status);
           if (st === "FIX") bulanan.fix[i]++;
           else if (st === "TENTATIF") bulanan.ten[i]++;
         }
@@ -203,6 +182,8 @@ const getMarketingActivity = async (req, res) => {
         initial: pegawai.nama.charAt(0).toUpperCase(),
         name: pegawai.nama,
         jabatan: pegawai.jabatan ?? "-",
+        pegawaiId: pegawai.id,
+        tanggalHarian,
         ...harian,
         fix: bulanan.fix[2],
         ten: bulanan.ten[2],
@@ -282,6 +263,77 @@ const getKehadiran = async (req, res) => {
 };
 
 // Gunakan komponen UTC dari tanggal yang sudah digeser ke jam kalender WIB.
+/**
+ * Rincian angka Fix/Ten kartu Monitoring: peserta milik satu AE, bulan
+ * berjalan. Saringannya harus sama persis dengan getMarketingActivity supaya
+ * jumlah baris di modal sama dengan angka yang diklik.
+ */
+const getMarketingActivityPeserta = async (req, res) => {
+  try {
+    const { pegawaiId, status } = req.query;
+    if (typeof pegawaiId !== "string" || !pegawaiId || !["FIX", "TENTATIF"].includes(status))
+      return res.status(400).json({ message: "Pegawai atau status tidak valid." });
+
+    const pegawai = await prisma.pegawai.findUnique({ where: { id: pegawaiId }, select: { userData: true } });
+    const kode = kodeAE(pegawai?.userData);
+    if (!kode) return res.status(404).json({ message: "Pegawai tidak ditemukan." });
+
+    const kini = wibCalendarDate(Date.now());
+    const [thn, bln] = [kini.getUTCFullYear(), kini.getUTCMonth()];
+    const peserta = await prisma.pesertaTraining.findMany({
+      where: {
+        jadwalTraining: {
+          ...JADWAL_PUBLIK_AKTIF,
+          tglMulai: { gte: startOfWibMonth(thn, bln), lt: startOfWibMonth(thn, bln + 1) },
+        },
+      },
+      select: {
+        id: true, nama: true, status: true, accExecutive: true, instansi: true, namaPerusahaan: true,
+        perusahaan: { select: { noInduk: true, company: true, jenisInstansi: true } },
+        jadwalTraining: { select: { noJadwal: true, kodePelatihan: true, tglMulai: true, tglSelesai: true } },
+      },
+      orderBy: [{ jadwalTraining: { tglMulai: "asc" } }, { noJadwal: "asc" }, { nama: "asc" }],
+    });
+
+    res.json({
+      data: peserta
+        .filter((p) => kodeAE(p.accExecutive) === kode && kodeAE(p.status) === status)
+        .map(({ id, nama, instansi, namaPerusahaan, perusahaan, jadwalTraining }) => ({
+          id, nama, perusahaan, instansi: perusahaan?.company || namaPerusahaan || instansi, ...jadwalTraining,
+        })),
+    });
+  } catch (err) {
+    console.error("[dashboard:marketing-peserta]", err);
+    res.status(500).json({ message: "Gagal mengambil rincian peserta." });
+  }
+};
+
+/** Rincian angka Aktivitas Harian: daily satu AE pada rentang tanggal WIB. */
+const getMarketingActivityDaily = async (req, res) => {
+  try {
+    const { pegawaiId, dari, sampai } = req.query;
+    const sah = (t) => typeof t === "string" && /^\d{4}-\d{2}-\d{2}$/.test(t);
+    // Kartunya mingguan; lebih dari 7 hari bukan permintaan dari kartu ini.
+    if (typeof pegawaiId !== "string" || !pegawaiId || !sah(dari) || !sah(sampai) ||
+        !(Date.parse(sampai) - Date.parse(dari) >= 0 && Date.parse(sampai) - Date.parse(dari) < 7 * HARI_MS))
+      return res.status(400).json({ message: "Pegawai atau tanggal tidak valid." });
+
+    const data = await prisma.dailyActivity.findMany({
+      where: { pegawaiId, tanggal: { gte: dari, lte: sampai } },
+      select: {
+        id: true, createdAt: true, nama: true, kontak: true, kategori: true, keterangan: true,
+        perusahaanId: true, perusahaan: true,
+        tabPerusahaan: { select: { noInduk: true, company: true, jenisInstansi: true } },
+      },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    });
+    res.json({ data });
+  } catch (err) {
+    console.error("[dashboard:marketing-daily]", err);
+    res.status(500).json({ message: "Gagal mengambil rincian daily." });
+  }
+};
+
 const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
 function wibCalendarDate(value) {
   return new Date(new Date(value).getTime() + WIB_OFFSET_MS);
@@ -361,6 +413,12 @@ const getJadwalFix = async (req, res) => {
 const BULAN_PENDEK_ID = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 /** "Publik" = training reguler + refreshment. In-house, uji, dan konsultasi tidak dihitung. */
 const JENIS_PUBLIK = ["REG", "Regular", "RFM"];
+/** Jadwal yang pesertanya dihitung di Fix/Ten kartu Monitoring dan modalnya. */
+const JADWAL_PUBLIK_AKTIF = {
+  // "TENTATIF", bukan "TENTATIVE": salah eja dulu membuat TEN selalu nol.
+  status: { in: ["TERKONFIRMASI", "TENTATIF"] },
+  jenisTraining: { in: JENIS_PUBLIK },
+};
 
 /**
  * Jumlah peserta Tentatif dan Fix per bulan pada jadwal publik.
@@ -767,6 +825,9 @@ module.exports = {
   getFlyerJadwal,
   getJadwalTahunan,
   getMarketingActivity,
+  getMarketingActivityPeserta,
+  getMarketingActivityDaily,
+  mingguKerja,
   setPrioritasJadwal,
   getKehadiran,
   getJadwalFix,
