@@ -4,6 +4,8 @@ const dotenv = require("dotenv");
 const router = require("./routes");
 const { connectWhatsApp } = require("./middlewares/whatsapp.middleware");
 const cookieParser = require("cookie-parser");
+const prisma = require("./lib/prisma");
+const { isiNomorTertinggal } = require("./lib/nomor-sertifikat");
 dotenv.config();
 
 const app = express();
@@ -37,5 +39,7 @@ app.use("/api", router);
 
 app.listen(5500, async () => {
   console.log("Server running on port 5500");
+  // Sekali per start, satu per satu, tanpa jadwal berulang: server cPanel kecil.
+  isiNomorTertinggal(prisma).catch((err) => console.error("[nomor-sertifikat]", err.message));
   await connectWhatsApp();
 });

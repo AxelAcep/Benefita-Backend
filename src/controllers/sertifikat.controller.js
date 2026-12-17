@@ -1,5 +1,6 @@
 const prisma = require("../lib/prisma");
 const { namaInstansiPeserta } = require("../lib/nama-instansi");
+const { SERTIFIKAT_BERLAKU } = require("../lib/nomor-sertifikat");
 
 const getRekapSertifikat = async (req, res) => {
   try {
@@ -10,7 +11,7 @@ const getRekapSertifikat = async (req, res) => {
     });
     if (!jadwal) return res.status(404).json({ message: "Jadwal training tidak ditemukan." });
     const baris = await prisma.sertifikatPelatihan.findMany({
-      where: { noJadwal },
+      where: { noJadwal, ...SERTIFIKAT_BERLAKU },
       orderBy: [{ noSertifikat: { sort: "asc", nulls: "last" } }, { id: "asc" }],
       include: {
         pesertaTraining: {

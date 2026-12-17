@@ -56,6 +56,10 @@ async function getPesertaLaporan(req, res) {
               (original."noJadwal" IS NOT NULL) DESC, original.id ASC
           ) AS urutan
           FROM "benefita"."sertifikat_pelatihan" original
+          -- Sama dengan SERTIFIKAT_BERLAKU: Final yang dibatalkan tidak tampil.
+          WHERE original."sumberId" IS NOT NULL OR original."pesertaTrainingId" IS NULL OR EXISTS (
+            SELECT 1 FROM "benefita"."peserta_training" pf
+            WHERE pf.id = original."pesertaTrainingId" AND pf."statusFinal")
         ) s
         LEFT JOIN "benefita"."TabPerusahaan" c ON c."0NO_INDUK"=s."noIndukPerusahaan"
         LEFT JOIN "benefita"."peserta_training" p ON p.id=s."pesertaTrainingId"

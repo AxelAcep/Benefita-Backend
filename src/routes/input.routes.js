@@ -9,6 +9,7 @@ const {
   getPesertaTrainingById,
   getAccExecutiveOptions,
   updateStatusFinalPeserta,
+  getNomorSertifikatPeserta,
   getSkemaKualifikasiOptions,
   createPesertaUjiFromTraining,
   getBiodataPeserta,
@@ -63,6 +64,12 @@ router.patch(
   "/peserta/:id/final",
   authMiddleware, authorize("input", "update"),
   updateStatusFinalPeserta,
+);
+
+router.get(
+  "/peserta/:id/nomor-sertifikat",
+  authMiddleware, authorize("input", "read"),
+  getNomorSertifikatPeserta,
 );
 
 // Bridge ke LSP: daftarkan peserta (Final) ke uji kompetensi

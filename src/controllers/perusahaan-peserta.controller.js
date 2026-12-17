@@ -1,4 +1,5 @@
 const prisma = require("../lib/prisma");
+const { SERTIFIKAT_BERLAKU } = require("../lib/nomor-sertifikat");
 
 const getPesertaLengkapPerusahaan = async (req, res) => {
   try {
@@ -15,6 +16,7 @@ const getPesertaLengkapPerusahaan = async (req, res) => {
     const query = search.trim();
     const where = {
       noIndukPerusahaan: noInduk,
+      AND: SERTIFIKAT_BERLAKU,
       ...(query && { OR: [
         { nama: { contains: query, mode: "insensitive" } },
         { jabatan: { contains: query, mode: "insensitive" } },

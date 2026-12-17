@@ -2,6 +2,7 @@
 const prisma = require("../lib/prisma");
 const { izinPeserta, pemilikPeserta } = require("../lib/peserta-akses");
 const { namaInstansiPeserta } = require("../lib/nama-instansi");
+const { intipNomor, terbitkanSertifikat } = require("../lib/nomor-sertifikat");
 
 // ─────────────────────────────────────────────
 // GET LIST PESERTA BY JADWAL
@@ -636,8 +637,28 @@ const updatePesertaTraining = async (req, res) => {
 // ─────────────────────────────────────────────
 // UPDATE STATUS FINAL PESERTA
 // Peserta yang statusnya Final = udah nyelesain training & berhak
-// didaftarkan ke uji kompetensi (buat sertifikat LSP).
+// didaftarkan ke uji kompetensi (buat sertifikat LSP). Nomor sertifikat
+// pelatihan terbit di saat yang sama, lihat lib/nomor-sertifikat.js.
 // ─────────────────────────────────────────────
+
+/** Nomor yang akan terbit, untuk ditampilkan di modal sebelum disimpan. */
+const getNomorSertifikatPeserta = async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const { ujian } = req.query;
+    if (!Number.isSafeInteger(id) || id < 1 || (ujian !== undefined && typeof ujian !== "string"))
+      return res.status(400).json({ message: "ID atau jenis ujian tidak valid." });
+    const peserta = await prisma.pesertaTraining.findUnique({
+      where: { id },
+      include: { jadwalTraining: true },
+    });
+    if (!peserta) return res.status(404).json({ message: "Peserta Training tidak ditemukan." });
+    res.json({ data: await intipNomor(prisma, peserta, ujian) });
+  } catch (error) {
+    console.error("[input:nomor-sertifikat]", error);
+    res.status(500).json({ message: "Gagal mengambil nomor sertifikat." });
+  }
+};
 
 const updateStatusFinalPeserta = async (req, res) => {
   try {
@@ -674,23 +695,31 @@ const updateStatusFinalPeserta = async (req, res) => {
         .json({ message: "Peserta Training tidak ditemukan." });
     }
 
-    const data = await prisma.pesertaTraining.update({
-      where: { id: parsedId },
-      data: statusFinal
-        ? {
-            statusFinal: true,
-            finalTgl: new Date(),
-            finalOleh: user.pegawaiId,
-          }
-        : {
-            statusFinal: false,
-            finalTgl: null,
-            finalOleh: null,
-          },
-      include: {
-        perusahaan: { select: { noInduk: true, company: true } },
-        pegawaiFinal: { select: { id: true, nama: true } },
-      },
+    // Satu transaksi: kalau nomor gagal terbit, status Final ikut batal.
+    const data = await prisma.$transaction(async (tx) => {
+      const { jadwalTraining, ...peserta } = await tx.pesertaTraining.update({
+        where: { id: parsedId },
+        data: statusFinal
+          ? {
+              statusFinal: true,
+              finalTgl: new Date(),
+              finalOleh: user.pegawaiId,
+            }
+          : {
+              statusFinal: false,
+              finalTgl: null,
+              finalOleh: null,
+            },
+        include: {
+          perusahaan: { select: { noInduk: true, company: true } },
+          pegawaiFinal: { select: { id: true, nama: true } },
+          jadwalTraining: true,
+        },
+      });
+      const nomorSertifikat = statusFinal
+        ? await terbitkanSertifikat(tx, { ...peserta, jadwalTraining })
+        : null;
+      return { ...peserta, nomorSertifikat };
     });
 
     res.status(200).json({
@@ -1219,6 +1248,7 @@ module.exports = {
   getPesertaTrainingById,
   getAccExecutiveOptions,
   updateStatusFinalPeserta,
+  getNomorSertifikatPeserta,
   getSkemaKualifikasiOptions,
   createPesertaUjiFromTraining,
   updateBiodataPeserta,
