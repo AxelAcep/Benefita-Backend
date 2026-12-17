@@ -90,6 +90,13 @@ async function getAkunPerusahaan(req, res) {
     const saringJenis = jenisInstansi ? Prisma.sql`AND p."jenisInstansi" = ${jenisInstansi}` : Prisma.empty;
     const where = Prisma.sql`(p."0NO_INDUK" ILIKE ${q} OR p."1COMPANY" ILIKE ${q}) ${saringAkun} ${saringJenis}`;
 
+    // Tanggal WIB dari kolom waktu UTC; tanggal masa depan (salah ketik) jadi NULL.
+    const hariIni = wibDate();
+    const tglSah = (kolom) => {
+      const tgl = Prisma.sql`(${kolom} AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Jakarta')::date`;
+      return Prisma.sql`CASE WHEN ${tgl} <= ${hariIni}::date THEN ${tgl} END`;
+    };
+
     const [totals, rows] = await prisma.$transaction([
       prisma.$queryRaw`SELECT COUNT(*)::int AS total FROM "benefita"."TabPerusahaan" p WHERE ${where}`,
       prisma.$queryRaw`SELECT p."0NO_INDUK" AS "noInduk", COALESCE(p."1COMPANY", p."0NO_INDUK") AS perusahaan,
@@ -97,11 +104,21 @@ async function getAkunPerusahaan(req, res) {
           EXISTS (SELECT 1 FROM "benefita"."contact_person_perusahaan" c
             WHERE c."KODE_PERUSAHAAN" = p."0NO_INDUK" AND NULLIF(BTRIM(c."HP"), '') IS NOT NULL AND BTRIM(c."HP") <> '-') AS "punyaHp"
         FROM "benefita"."TabPerusahaan" p
-        -- Urut kontak terakhir kategori terpilih: terbaru dulu, belum pernah dikontak di akhir.
+        -- Urut Hari kategori terpilih: 0 dulu, terbesar di bawah, tanpa hitungan paling akhir.
+        -- Aturannya sama dengan hariTanpaDaily di bawah; ubah keduanya bersamaan.
         LEFT JOIN (SELECT d."PERUSAHAAN_ID", MAX(d.created_at) AS terakhir FROM "benefita"."daily_activity" d
           WHERE d."KATEGORI" = ${kategori} GROUP BY d."PERUSAHAAN_ID") k ON k."PERUSAHAAN_ID" = p."0NO_INDUK"
+        LEFT JOIN (
+          SELECT h."perusahaanId", MAX(${tglSah(Prisma.sql`h."tanggalDibuat"`)}) AS pegang, MAX(${tglSah(Prisma.sql`d.terakhir`)}) AS daily
+          FROM "benefita"."HakAksesKaryawan" h
+          LEFT JOIN (SELECT "PERUSAHAAN_ID", "PEGAWAI_ID", MAX(created_at) AS terakhir FROM "benefita"."daily_activity"
+            WHERE "PEGAWAI_ID" IS NOT NULL GROUP BY 1, 2) d ON d."PERUSAHAAN_ID" = h."perusahaanId" AND d."PEGAWAI_ID" = h."pegawaiId"
+          WHERE h."jenisAkses" = ${kategori} AND h."urutan" = 0 AND h."pegawaiId" IS NOT NULL
+          GROUP BY h."perusahaanId") a ON a."perusahaanId" = p."0NO_INDUK"
         WHERE ${where}
-        ORDER BY k.terakhir DESC NULLS LAST, p."0NO_INDUK" ASC LIMIT ${p.limit} OFFSET ${p.offset}`,
+        ORDER BY GREATEST(${tglSah(Prisma.sql`p."dateInput"`)}, a.pegang, a.daily,
+            CASE WHEN a."perusahaanId" IS NULL THEN ${tglSah(Prisma.sql`k.terakhir`)} END) DESC NULLS LAST,
+          k.terakhir DESC NULLS LAST, p."0NO_INDUK" ASC LIMIT ${p.limit} OFFSET ${p.offset}`,
     ], { isolationLevel: "RepeatableRead" });
 
     const ids = rows.map((r) => r.noInduk);
