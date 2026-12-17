@@ -10,14 +10,19 @@ const prisma = require("./prisma");
  *   MA / MU   harus mengajukan permohonan dan menunggu admin.
  *   dipegang  tidak ditawarkan sama sekali.
  *
- * Pemegang yang tidak membuat daily activity di perusahaan itu selama 180
- * hari kehilangan aksesnya sendiri, dan bidangnya menjadi AM supaya orang
- * lain bisa langsung mengambilnya. Hitungannya dari daily terakhir pemegang
- * di perusahaan tersebut; kalau ia belum pernah membuat daily sama sekali,
- * dari tanggal ia mulai memegang.
+ * Pemegang yang tidak membuat daily activity di perusahaan itu selama 190
+ * hari kehilangan aksesnya sendiri, dan bidangnya menjadi AM. Hitungannya
+ * kembali ke 0 pada kejadian TERBARU di antara tiga ini (lihat tanggalDasar):
+ *
+ *   - pemegang membuat daily di perusahaan itu, kategori apa pun. Surat
+ *     konfirmasi termasuk, karena selalu membuat daily;
+ *   - pemegang mulai memegang bidangnya;
+ *   - data perusahaan diinput.
+ *
+ * Halaman Akun Perusahaan (BDO) menampilkan hitungan yang sama.
  */
 
-const ATURAN_HARI = 180;
+const ATURAN_HARI = 190;
 /** Status yang ditulis saat akses dicabut karena tidak ada daily. */
 const STATUS_BASI = "AM";
 /** Status yang boleh diambil tanpa persetujuan admin. MA, bukan AM. */
@@ -31,6 +36,27 @@ const dariIso = (teks) =>
 
 const selisihHari = (sejak, sampai) =>
   Math.floor((sampai.getTime() - sejak.getTime()) / SEHARI);
+
+/** Tanggal kalender WIB dari sebuah waktu, sebagai UTC tengah malam. */
+const tanggalWib = (waktu) =>
+  dariIso(new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta" }).format(waktu));
+
+/**
+ * Tanggal hitungan dimulai: kejadian terbaru dari daftar, menurut kalender
+ * WIB. Tanggal di masa depan (salah ketik pada data lama) diabaikan. Null
+ * bila tidak ada satu pun yang diketahui.
+ */
+const tanggalDasar = (kejadian, sekarang = new Date()) => {
+  const hariIni = tanggalWib(sekarang);
+  const sah = kejadian.filter(Boolean).map(tanggalWib).filter((t) => t <= hariIni);
+  return sah.length ? new Date(Math.max(...sah)) : null;
+};
+
+/** Hari kalender WIB sejak tanggalDasar; 0 berarti baru direset hari ini. */
+const hariTanpaDaily = (kejadian, sekarang = new Date()) => {
+  const dasar = tanggalDasar(kejadian, sekarang);
+  return dasar ? selisihHari(dasar, tanggalWib(sekarang)) : null;
+};
 
 /**
  * Cabut hak akses basi di satu perusahaan. Mengembalikan daftar yang dicabut
@@ -56,6 +82,7 @@ const cabutAksesBasi = async (perusahaanId, { dryRun = false, sekarang = new Dat
       pegawaiId: true,
       tanggalDibuat: true,
       pegawai: { select: { nama: true } },
+      perusahaan: { select: { dateInput: true } },
     },
   });
   if (pemegang.length === 0) return [];
@@ -64,18 +91,19 @@ const cabutAksesBasi = async (perusahaanId, { dryRun = false, sekarang = new Dat
   for (const akses of pemegang) {
     const terakhir = await prisma.dailyActivity.findFirst({
       where: { perusahaanId, pegawaiId: akses.pegawaiId },
-      orderBy: { tanggal: "desc" },
-      select: { tanggal: true },
+      orderBy: { createdAt: "desc" },
+      select: { createdAt: true },
     });
 
-    // Belum pernah daily: dihitung sejak ia mulai memegang. Tanggal mulai
-    // yang tidak diketahui (riwayat lama tanpa tanggal) dilewati, bukan
-    // ditebak: mencabut atas dasar tanggal karangan lebih buruk daripada
-    // membiarkannya.
-    const dasar = dariIso(terakhir?.tanggal) ?? akses.tanggalDibuat ?? null;
+    // Belum pernah daily dan tanggal mulainya tidak diketahui (riwayat lama):
+    // dilewati, bukan ditebak. Mencabut atas dasar tanggal karangan lebih
+    // buruk daripada membiarkannya.
+    if (!terakhir && !akses.tanggalDibuat) continue;
+    const kejadian = [terakhir?.createdAt, akses.tanggalDibuat, akses.perusahaan?.dateInput];
+    const dasar = tanggalDasar(kejadian, sekarang);
     if (!dasar) continue;
 
-    const hari = selisihHari(dasar, sekarang);
+    const hari = hariTanpaDaily(kejadian, sekarang);
     if (hari <= ATURAN_HARI) continue;
 
     basi.push({
@@ -135,4 +163,6 @@ module.exports = {
   STATUS_AMBIL_LANGSUNG,
   dariIso,
   selisihHari,
+  tanggalDasar,
+  hariTanpaDaily,
 };

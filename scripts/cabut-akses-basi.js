@@ -1,5 +1,5 @@
 /**
- * Cabut hak akses yang sudah 180 hari tanpa daily di SELURUH perusahaan.
+ * Cabut hak akses yang sudah 190 hari tanpa daily di SELURUH perusahaan.
  * Halaman detail perusahaan sudah melakukannya sendiri saat dibuka; skrip
  * ini untuk menyapu sekaligus.
  *

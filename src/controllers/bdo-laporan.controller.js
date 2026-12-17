@@ -1,5 +1,6 @@
 const { Prisma } = require("@prisma/client");
 const prisma = require("../lib/prisma");
+const { hariTanpaDaily } = require("../lib/hak-akses-basi");
 const AKUN = { ENV: "acc", CSR: "accCsr", TSM: "accTsm", EPM: "accEpm" };
 const wibDate = (value = new Date()) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta" }).format(value);
 
@@ -92,7 +93,7 @@ async function getAkunPerusahaan(req, res) {
     const [totals, rows] = await prisma.$transaction([
       prisma.$queryRaw`SELECT COUNT(*)::int AS total FROM "benefita"."TabPerusahaan" p WHERE ${where}`,
       prisma.$queryRaw`SELECT p."0NO_INDUK" AS "noInduk", COALESCE(p."1COMPANY", p."0NO_INDUK") AS perusahaan,
-          p."jenisInstansi", p."alamatWaktu" AS waktu, p."bdoAction" AS action,
+          p."jenisInstansi", p."alamatWaktu" AS waktu, p."bdoAction" AS action, p."dateInput",
           EXISTS (SELECT 1 FROM "benefita"."contact_person_perusahaan" c
             WHERE c."KODE_PERUSAHAAN" = p."0NO_INDUK" AND NULLIF(BTRIM(c."HP"), '') IS NOT NULL AND BTRIM(c."HP") <> '-') AS "punyaHp"
         FROM "benefita"."TabPerusahaan" p
@@ -104,35 +105,42 @@ async function getAkunPerusahaan(req, res) {
     ], { isolationLevel: "RepeatableRead" });
 
     const ids = rows.map((r) => r.noInduk);
-    const [contacts, akses] = ids.length ? await Promise.all([
+    const [contacts, dailyPegawai, akses] = ids.length ? await Promise.all([
       prisma.dailyActivity.groupBy({
         by: ["perusahaanId", "kategori"],
         where: { perusahaanId: { in: ids }, kategori: { in: Object.keys(AKUN) } },
         _max: { createdAt: true },
       }),
+      // Daily terakhir tiap pegawai, semua kategori: penentu Hari pemegang.
+      prisma.dailyActivity.groupBy({
+        by: ["perusahaanId", "pegawaiId"],
+        where: { perusahaanId: { in: ids }, pegawaiId: { not: null } },
+        _max: { createdAt: true },
+      }),
       prisma.hakAksesKaryawan.findMany({
         // Pemilik akun = pemegang sekarang. Riwayat lama tidak ditampilkan.
         where: { perusahaanId: { in: ids }, urutan: 0 },
-        select: { perusahaanId: true, jenisAkses: true, status: true, kodePegawai: true, pegawai: { select: { nama: true } } },
+        select: { perusahaanId: true, jenisAkses: true, status: true, kodePegawai: true, pegawaiId: true, tanggalDibuat: true, pegawai: { select: { nama: true } } },
       }),
-    ]) : [[], []];
+    ]) : [[], [], []];
 
     const last = new Map(contacts.map((r) => [`${r.perusahaanId}:${r.kategori}`, r._max.createdAt]));
+    const lastPegawai = new Map(dailyPegawai.map((r) => [`${r.perusahaanId}:${r.pegawaiId}`, r._max.createdAt]));
     // perusahaan:jenis -> { nama: [...], status }
     const pemilik = new Map();
     for (const a of akses) {
       const k = `${a.perusahaanId}:${a.jenisAkses}`;
-      if (!pemilik.has(k)) pemilik.set(k, { nama: [], status: null });
+      if (!pemilik.has(k)) pemilik.set(k, { nama: [], status: null, reset: [] });
       const v = pemilik.get(k);
       // Nama lengkap dikirim; frontend menampilkan prefix-nya. Pemegang lama
       // tanpa Pegawai dikirim kodenya (mis. "RA").
       if (a.pegawai?.nama) v.nama.push(a.pegawai.nama);
       else if (a.kodePegawai) v.nama.push(a.kodePegawai);
       v.status ??= a.status;
+      if (a.pegawaiId) v.reset.push(lastPegawai.get(`${a.perusahaanId}:${a.pegawaiId}`), a.tanggalDibuat);
     }
 
-    const today = new Date(`${wibDate()}T00:00:00Z`).getTime();
-    const data = rows.map(({ punyaHp, ...row }) => {
+    const data = rows.map(({ punyaHp, dateInput, ...row }) => {
       const result = { ...row, hp: punyaHp ? "Ada" : null };
       for (const field of Object.keys(AKUN)) {
         const date = last.get(`${row.noInduk}:${field}`), suffix = field === "ENV" ? "Env" : field[0] + field.slice(1).toLowerCase();
@@ -140,7 +148,11 @@ async function getAkunPerusahaan(req, res) {
         result[`acc${suffix}`] = v?.nama.length ? v.nama.sort().join(", ") : null;
         result[`status${suffix}`] = v?.status ?? null;
         result[`diKontakTerakhir${suffix}`] = date ? new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", dateStyle: "medium" }).format(date) : null;
-        result[field === "ENV" ? "enviro" : field.toLowerCase()] = date ? Math.floor((today - new Date(`${wibDate(date)}T00:00:00Z`).getTime()) / 86400000) : null;
+        result[field === "ENV" ? "enviro" : field.toLowerCase()] =
+          // Ada pemegang: daily miliknya atau tanggal ia mulai memegang.
+          // Tanpa pemegang: kontak terakhir bidang itu. Input perusahaan
+          // berlaku untuk keduanya.
+          hariTanpaDaily([...(v?.reset.length ? v.reset : [date]), dateInput]);
       }
       return result;
     });

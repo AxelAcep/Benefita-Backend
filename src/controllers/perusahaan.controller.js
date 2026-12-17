@@ -1068,7 +1068,7 @@ const getHakAksesPerusahaan = async (req, res) => {
     // satu orang pada satu waktu; pemegang sekarang adalah baris urutan 0.
     // Baris ber-status (MA/MU/AM/-) berarti bidangnya sedang tidak dipegang
     // siapa pun sejak tanggal itu. Lihat migration-script/hak-akses-migrate.js.
-    // Bidang yang pemegangnya sudah 180 hari tanpa daily dicabut lebih dulu,
+    // Bidang yang pemegangnya sudah 190 hari tanpa daily dicabut lebih dulu,
     // supaya yang tampil memang keadaan sekarang. Kegagalan di sini tidak
     // boleh menjatuhkan halaman: pembacaan tetap diteruskan.
     try {
