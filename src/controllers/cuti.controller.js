@@ -1,5 +1,8 @@
 const prisma = require("../lib/prisma");
 
+// "YYYY-MM-DD" -> 00:00 WIB hari itu. Untuk kolom yang menyimpan waktu asli (createdAt).
+const awalHariWib = (tgl) => new Date(`${tgl}T00:00:00+07:00`);
+
 // ─────────────────────────────────────────────
 // 1. CREATE PENGAJUAN IZIN
 // ─────────────────────────────────────────────
@@ -199,8 +202,8 @@ const getRiwayatByPegawai = async (req, res) => {
         tanggalPengajuan
           ? {
               createdAt: {
-                gte: new Date(tanggalPengajuan),
-                lt: new Date(new Date(tanggalPengajuan).getTime() + 86400000),
+                gte: awalHariWib(tanggalPengajuan),
+                lt: new Date(awalHariWib(tanggalPengajuan).getTime() + 86400000),
               },
             }
           : {},
@@ -301,8 +304,8 @@ const getRiwayatAll = async (req, res) => {
         tanggalPengajuan
           ? {
               createdAt: {
-                gte: new Date(tanggalPengajuan),
-                lt: new Date(new Date(tanggalPengajuan).getTime() + 86400000),
+                gte: awalHariWib(tanggalPengajuan),
+                lt: new Date(awalHariWib(tanggalPengajuan).getTime() + 86400000),
               },
             }
           : {},

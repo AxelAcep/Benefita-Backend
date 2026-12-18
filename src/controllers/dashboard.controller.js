@@ -205,10 +205,10 @@ const getMarketingActivity = async (req, res) => {
 
 const getKehadiran = async (req, res) => {
   try {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const todayEnd = new Date();
-    todayEnd.setHours(23, 59, 59, 999);
+    // tanggalMulai/tanggalSelesai disimpan 00:00 UTC per tanggal kalender,
+    // jadi "hari ini" = tanggal WIB sekarang sebagai 00:00 UTC, bukan jam lokal server.
+    const today = new Date(new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta" }).format(new Date()));
+    const todayEnd = new Date(today.getTime() + 86400000 - 1);
 
     const [semuaPegawai, izinHariIni, cutiDisetujui] = await Promise.all([
       prisma.pegawai.findMany({ where: { statusAktif: true } }),
