@@ -219,18 +219,17 @@ const getKehadiran = async (req, res) => {
           tanggalSelesai: { gte: today },
         },
       }),
-      // Cuti yang sudah disetujui dan belum lewat, termasuk yang baru mulai
-      // beberapa hari lagi, supaya tim tahu siapa yang akan absen.
+      // Cuti/izin/sakit yang sudah disetujui dan belum lewat, termasuk yang
+      // baru mulai beberapa hari lagi, supaya tim tahu siapa yang akan absen.
       prisma.pengajuanIzin.findMany({
         where: {
           status: "DISETUJUI",
-          jenisIzin: "CUTI",
           tanggalSelesai: { gte: today },
           pegawai: { statusAktif: true },
         },
         orderBy: { tanggalMulai: "asc" },
         take: 50,
-        select: { id: true, tanggalMulai: true, tanggalSelesai: true, pegawai: { select: { nama: true } } },
+        select: { id: true, jenisIzin: true, tanggalMulai: true, tanggalSelesai: true, pegawai: { select: { nama: true } } },
       }),
     ]);
 
@@ -270,6 +269,7 @@ const getKehadiran = async (req, res) => {
         cutiMendatang: cutiDisetujui.map((c) => ({
           id: c.id,
           nama: c.pegawai.nama,
+          jenis: c.jenisIzin,
           tanggalMulai: c.tanggalMulai,
           tanggalSelesai: c.tanggalSelesai,
         })),
