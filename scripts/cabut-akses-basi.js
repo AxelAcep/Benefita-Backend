@@ -1,5 +1,5 @@
 /**
- * Cabut hak akses yang sudah 190 hari tanpa daily di SELURUH perusahaan.
+ * Cabut hak akses yang hitungan tglRecord-nya lewat 190 hari di SELURUH perusahaan.
  * Halaman detail perusahaan sudah melakukannya sendiri saat dibuka; skrip
  * ini untuk menyapu sekaligus.
  *
@@ -23,16 +23,12 @@ const DRY_RUN = process.argv.includes("--dry-run");
   );
 
   let dicabut = 0;
-  let dariDaily = 0;
   for (const { perusahaanId } of perusahaan) {
     const basi = await cabutAksesBasi(perusahaanId, { dryRun: DRY_RUN });
     dicabut += basi.length;
-    dariDaily += basi.filter((b) => b.dariDaily).length;
   }
 
   console.log(`${dicabut} bidang ${DRY_RUN ? "akan dicabut" : "dicabut"}.`);
-  console.log(`  dari daily terakhir      : ${dariDaily}`);
-  console.log(`  belum pernah daily       : ${dicabut - dariDaily}`);
   await prisma.$disconnect();
 })().catch(async (err) => {
   console.error(err);

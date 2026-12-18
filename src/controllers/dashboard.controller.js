@@ -210,7 +210,7 @@ const getKehadiran = async (req, res) => {
     const todayEnd = new Date();
     todayEnd.setHours(23, 59, 59, 999);
 
-    const [semuaPegawai, izinHariIni] = await Promise.all([
+    const [semuaPegawai, izinHariIni, cutiDisetujui] = await Promise.all([
       prisma.pegawai.findMany({ where: { statusAktif: true } }),
       prisma.pengajuanIzin.findMany({
         where: {
@@ -218,6 +218,19 @@ const getKehadiran = async (req, res) => {
           tanggalMulai: { lte: todayEnd },
           tanggalSelesai: { gte: today },
         },
+      }),
+      // Cuti yang sudah disetujui dan belum lewat, termasuk yang baru mulai
+      // beberapa hari lagi, supaya tim tahu siapa yang akan absen.
+      prisma.pengajuanIzin.findMany({
+        where: {
+          status: "DISETUJUI",
+          jenisIzin: "CUTI",
+          tanggalSelesai: { gte: today },
+          pegawai: { statusAktif: true },
+        },
+        orderBy: { tanggalMulai: "asc" },
+        take: 50,
+        select: { id: true, tanggalMulai: true, tanggalSelesai: true, pegawai: { select: { nama: true } } },
       }),
     ]);
 
@@ -254,6 +267,12 @@ const getKehadiran = async (req, res) => {
           { name: "Izin", value: izin, color: "#fbbf24" },
         ],
         total: semuaPegawai.length,
+        cutiMendatang: cutiDisetujui.map((c) => ({
+          id: c.id,
+          nama: c.pegawai.nama,
+          tanggalMulai: c.tanggalMulai,
+          tanggalSelesai: c.tanggalSelesai,
+        })),
       },
     });
   } catch (err) {

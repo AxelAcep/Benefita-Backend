@@ -1,7 +1,7 @@
 const { Prisma } = require("@prisma/client");
 const { ambilIzin } = require("../middlewares/permission.middleware");
 const prisma = require("../lib/prisma");
-const { cabutAksesBasi, STATUS_AMBIL_LANGSUNG } = require("../lib/hak-akses-basi");
+const { cabutAksesBasi, STATUS_AMBIL_LANGSUNG, KOLOM_RECORD, isiRecord, catatRecord, bidangDipegang } = require("../lib/hak-akses-basi");
 const PRIORITAS_LETTERS = ["A", "B", "C", "D", "E"];
 
 /**
@@ -260,14 +260,16 @@ const createTabPerusahaan = async (req, res) => {
     const userId = req.user?.userId ?? "system";
 
     let userName = "system";
+    let penulis = null;
 
     if (userId !== "system") {
       const u = await prisma.user.findUnique({
         where: { id: userId },
-        select: { pegawai: { select: { nama: true } } },
+        select: { pegawai: { select: { nama: true, userData: true } } },
       });
 
       if (u?.pegawai?.nama) userName = u.pegawai.nama;
+      penulis = u?.pegawai ?? null;
     }
 
     // ================= BUILD DATA (CLEAN + SAFE NULL)
@@ -356,6 +358,8 @@ const createTabPerusahaan = async (req, res) => {
       updatter: userName,
       dateInput: now,
       dateUpdate: now,
+      // Input perusahaan me-reset hitungan Hari keempat bidang.
+      ...Object.fromEntries(Object.values(KOLOM_RECORD).map((k) => [k, isiRecord(penulis ?? userName, now)])),
     };
 
     // ================= INSERT
@@ -578,14 +582,16 @@ const updatePerusahaan = async (req, res) => {
     const userId = req.user?.userId ?? "system";
 
     let userName = "system";
+    let penulis = null;
 
     if (userId !== "system") {
       const user = await prisma.user.findUnique({
         where: { id: userId },
-        select: { pegawai: { select: { nama: true } } },
+        select: { pegawai: { select: { nama: true, userData: true } } },
       });
 
       if (user?.pegawai) userName = user.pegawai.nama;
+      penulis = user?.pegawai ?? null;
     }
 
     const jenisInstansi = existing.jenisInstansi;
@@ -735,6 +741,8 @@ const updatePerusahaan = async (req, res) => {
         await tx.logPerubahanPerusahaan.createMany({
           data: logs,
         });
+        // Mengubah data me-reset hitungan Hari bidang yang dipegang pengubahnya.
+        await catatRecord(tx, noInduk, await bidangDipegang(tx, noInduk, req.user?.pegawaiId), penulis ?? userName, now);
       }
 
       return updated;
@@ -1220,7 +1228,7 @@ const editHakAksesPerusahaan = async (req, res) => {
         const namaLama = sekarang?.pegawai?.nama ?? sekarang?.kodePegawai ?? "KOSONG";
 
         const pegawaiBaruRow = pegawaiBaru
-          ? await tx.pegawai.findUnique({ where: { id: pegawaiBaru }, select: { nama: true } })
+          ? await tx.pegawai.findUnique({ where: { id: pegawaiBaru }, select: { nama: true, userData: true } })
           : null;
         const namaBaru = pegawaiBaruRow?.nama ?? "KOSONG";
 
@@ -1254,6 +1262,8 @@ const editHakAksesPerusahaan = async (req, res) => {
             urutan: 0,
           },
         });
+        // Pemegang baru: hitungan Hari bidang ini mulai dari 0.
+        if (pegawaiBaru) await catatRecord(tx, perusahaanId, [jenisAkses], pegawaiBaruRow);
       }
     });
 
@@ -1792,7 +1802,7 @@ const createPermohonanHakAkses = async (req, res) => {
           : { perusahaanId, pegawaiId, jenisAkses },
         include: {
           perusahaan: { select: { noInduk: true, company: true } },
-          pegawai: { select: { id: true, nama: true } },
+          pegawai: { select: { id: true, nama: true, userData: true } },
         },
       });
 
@@ -1812,6 +1822,7 @@ const createPermohonanHakAkses = async (req, res) => {
           urutan: 0,
         },
       });
+      await catatRecord(tx, perusahaanId, [jenisAkses], dibuat.pegawai);
       await tx.logPerubahanPerusahaan.create({
         data: {
           perusahaanId,
@@ -2004,7 +2015,7 @@ const updateStatusPermohonan = async (req, res) => {
         },
         include: {
           perusahaan: { select: { noInduk: true, company: true } },
-          pegawai: { select: { id: true, nama: true } },
+          pegawai: { select: { id: true, nama: true, userData: true } },
           pemroses: { select: { id: true, nama: true } },
         },
       });
@@ -2061,6 +2072,7 @@ const updateStatusPermohonan = async (req, res) => {
             urutan: 0,
           },
         });
+        await catatRecord(tx, permohonan.perusahaanId, [permohonan.jenisAkses], result.pegawai);
       }
 
       return result;

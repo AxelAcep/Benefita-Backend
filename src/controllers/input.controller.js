@@ -190,6 +190,8 @@ const getPesertaTraining = async (req, res) => {
         ujian: true,
         konfirmasiOleh: true,
         konTgl: true,
+        noInvoice: true,
+        noKwitansi: true,
         statusFinal: true,
         finalTgl: true,
         hargaTotal: true,

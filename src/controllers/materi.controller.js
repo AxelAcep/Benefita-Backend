@@ -9,6 +9,8 @@
 //   flyer-2026-12.jpg
 const fs = require("fs");
 const path = require("path");
+const { PDFDocument, StandardFonts, rgb } = require("pdf-lib");
+const prisma = require("../lib/prisma");
 
 const FOLDER = path.join("uploads", "materi");
 const POLA = /^(jadwal-tahunan-(\d{4})|flyer-(\d{4})-(\d{2}))\.[a-z0-9]+$/i;
@@ -120,4 +122,83 @@ const hapusMateri = async (req, res) => {
   }
 };
 
-module.exports = { getMateri, uploadMateri, hapusMateri, bacaDaftar, namaTujuan, POLA };
+/*
+ * Blok "Telp:" di template jadwal tahunan ditimpa dengan WA dan nama pegawai
+ * yang mengunduh, supaya calon peserta menghubungi AE-nya langsung.
+ *
+ * ponytail: koordinat dipaku sesuai tata letak template 2027 (header halaman
+ * pertama dan footer halaman terakhir, satuan pt dari pojok kiri atas). Kalau
+ * desain template berubah, sesuaikan KONTAK_PDF; cek hasilnya dengan
+ * scripts/cek-jadwal-tahunan-unduh.js.
+ */
+const KONTAK_PDF = [
+  // Header: latar putih, teks gelap. Kolom di antara dua garis tegak.
+  { halaman: "pertama", x: 171.7, atas: 146, baris: 8.9, lebar: 74, latar: rgb(1, 1, 1), warna: rgb(0.1, 0.1, 0.1) },
+  // Footer: latar hijau-biru, teks putih.
+  { halaman: "terakhir", x: 194.4, atas: 784, baris: 8.9, lebar: 76, latar: rgb(3 / 255, 120 / 255, 110 / 255), warna: rgb(1, 1, 1) },
+];
+const UKURAN_HURUF = 8;
+
+/** Template jadwal tahunan: tahun yang diminta, atau tahun terbaru yang ada. */
+const cariTemplate = (tahun) => {
+  const daftar = bacaDaftar().filter((m) => m.jenis === "jadwal-tahunan");
+  return tahun ? daftar.find((m) => m.tahun === Number(tahun)) : daftar[0];
+};
+
+/** Tempel WA + nama di setiap blok kontak. Mengembalikan bytes PDF baru. */
+const tempelKontak = async (bytes, { phone, nama }) => {
+  const doc = await PDFDocument.load(bytes);
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const halaman = doc.getPages();
+  const baris = ["WA/Phone:", [phone, nama && `(${nama.toUpperCase()})`].filter(Boolean).join(" ") || "-"];
+  for (const k of KONTAK_PDF) {
+    const page = k.halaman === "pertama" ? halaman[0] : halaman[halaman.length - 1];
+    const tinggi = page.getHeight();
+    page.drawRectangle({ x: k.x - 1.5, y: tinggi - (k.atas + k.baris * 2 + 1), width: k.lebar + 3, height: k.baris * 2 + 1, color: k.latar });
+    baris.forEach((teks, i) => {
+      // Teks yang kepanjangan dikecilkan supaya tidak melewati garis kolom.
+      const size = Math.min(UKURAN_HURUF, (UKURAN_HURUF * k.lebar) / font.widthOfTextAtSize(teks, UKURAN_HURUF));
+      page.drawText(teks, { x: k.x, y: tinggi - (k.atas + k.baris * (i + 1) - 1.8), size, font, color: k.warna });
+    });
+  }
+  return doc.save();
+};
+
+const unduhJadwalTahunan = async (req, res) => {
+  try {
+    const { tahun } = req.query;
+    if (tahun !== undefined && !/^\d{4}$/.test(String(tahun))) {
+      return res.status(400).json({ message: "Tahun tidak sah." });
+    }
+    const template = cariTemplate(tahun);
+    if (!template) {
+      return res.status(404).json({
+        message: "Template jadwal tahunan belum diunggah. Unggah di Pengaturan → Jadwal & Flyer.",
+      });
+    }
+    const berkas = path.join(FOLDER, template.nama);
+    const namaUnduh = `Jadwal Training PT Benefita Indonesia ${template.tahun}`;
+
+    // Gambar tidak bisa ditimpa teksnya; dikirim apa adanya.
+    if (!/\.pdf$/i.test(template.nama)) {
+      return res.download(berkas, `${namaUnduh}${path.extname(template.nama)}`);
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: req.user.userId },
+      select: { phone: true, pegawai: { select: { prefix: true, nama: true } } },
+    });
+    const pdf = await tempelKontak(fs.readFileSync(berkas), {
+      phone: user?.phone ?? "",
+      nama: user?.pegawai?.prefix || user?.pegawai?.nama || "",
+    });
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="${namaUnduh}.pdf"`);
+    return res.send(Buffer.from(pdf));
+  } catch (err) {
+    console.error("[unduhJadwalTahunan]", err);
+    return res.status(500).json({ message: "Gagal menyiapkan jadwal tahunan." });
+  }
+};
+
+module.exports = { getMateri, uploadMateri, hapusMateri, unduhJadwalTahunan, tempelKontak, bacaDaftar, namaTujuan, POLA };

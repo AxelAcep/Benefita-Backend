@@ -31,7 +31,14 @@ function draftLengkap(p,jenis,invoice){const d=draft(p,jenis);const h=hitungInvo
   // Kwitansi: Uang Diterima terisi total tagihan supaya bisa langsung disimpan.
   if(jenis==='kwitansi'&&!(Number(d.dibayar)>0))d.dibayar=d.total;
   return d;}
-function output(p,jenis,doc,invoice){const base=draftLengkap(p,jenis,invoice);return{dokumen:doc?{id:doc.id,nomor:doc.nomor,versi:doc.versi}:null,isian:doc?{...base,...doc.data,nomor:doc.nomor,tanggal:doc.tanggal.toISOString().slice(0,10)}:base};}
+function output(p,jenis,doc,invoice){const base=draftLengkap(p,jenis,invoice);
+  // Grup: dokumen bersama beberapa peserta. Isian tidak membawa kunci grup.
+  const {pesertaLainIds,grupUtama,...data}=doc?.data??{};
+  return{dokumen:doc?{id:doc.id,nomor:doc.nomor,versi:doc.versi}:null,
+    // Kwitansi yang belum disimpan mengikuti grup invoice-nya.
+    pesertaLainIds:doc?(pesertaLainIds??[]):(invoice?.data?.pesertaLainIds??[]),
+    grupUtama:grupUtama??null,
+    isian:doc?{...base,...data,nomor:doc.nomor,tanggal:doc.tanggal.toISOString().slice(0,10)}:base};}
 function validate(input){if(!input||typeof input!=='object'||Array.isArray(input))fail(400,'Isian dokumen tidak valid.');const data={};
   for(const field of textFields){if(typeof input[field]!=='string'||input[field].length>5000)fail(400,`Isian ${field} tidak valid.`);data[field]=input[field].trim();}
   for(const field of moneyFields){if(['subtotal','pph23'].includes(field)&&(input[field]===undefined||input[field]===null)){data[field]='0';continue;}if(!['string','number'].includes(typeof input[field])||String(input[field]).trim()==='')fail(400,`Nominal ${field} wajib diisi.`);const n=Number(input[field]);if(!Number.isSafeInteger(n)||n<0||n>2147483647)fail(400,`Nominal ${field} harus rupiah bulat, 0–2.147.483.647.`);data[field]=String(n);}
@@ -41,9 +48,25 @@ function validate(input){if(!input||typeof input!=='object'||Array.isArray(input
 }
 const invoiceDoc=(db,p,jenis)=>jenis==='kwitansi'?db.dokumenPembayaran.findUnique({where:{pesertaTrainingId_jenis:{pesertaTrainingId:p.id,jenis:'invoice'}}}):null;
 const getDokumenPembayaran=handle(async(req,res)=>{const par=params(req),p=await peserta(prisma,par);const doc=await prisma.dokumenPembayaran.findUnique({where:{pesertaTrainingId_jenis:{pesertaTrainingId:p.id,jenis:par.jenis}}});res.json({data:output(p,par.jenis,doc,await invoiceDoc(prisma,p,par.jenis))});});
+/** Peserta lain dalam satu invoice/kwitansi bersama. */
+function bacaPesertaLain(body,utamaId){const mentah=body?.pesertaLainIds??[];
+  if(!Array.isArray(mentah))fail(400,'Daftar peserta lain tidak valid.');const ids=[...new Set(mentah.map(Number))];
+  if(ids.length>200||ids.some(n=>!Number.isSafeInteger(n)||n<1||n===utamaId))fail(400,'Daftar peserta lain tidak valid.');return ids;}
+/** Bagi rata nilai grup; sisa pembagian ke peserta utama. [utama, tiapLain]. */
+const bagi=(nilai,jumlah)=>{const tiap=Math.floor(nilai/jumlah);return[nilai-tiap*(jumlah-1),tiap];};
+const kolomNomor=jenis=>jenis==='invoice'?'noInvoice':'noKwitansi';
+/** Kolom PesertaTraining yang diisi dokumen ini, untuk bagian nilai `bagian` (index 0 utama, 1 lainnya). */
+function kolomPeserta(jenis,data,nomor,tanggal,n,i){
+  if(jenis==='invoice'){const ambil=f=>bagi(Number(data[f]),n)[i];
+    return{noInvoice:nomor,tanggalInvoice:tanggal,biaya:Number(data.harga),diskon:ambil('diskon'),ppn:ambil('ppn'),hargaTotal:ambil('total')};}
+  return{noKwitansi:nomor,bayar:bagi(Number(data.dibayar),n)[i],tglBayar:new Date(data.tanggal+'T00:00:00+07:00')};}
+const KOSONGKAN={invoice:{noInvoice:null,tanggalInvoice:null,hargaTotal:null},kwitansi:{noKwitansi:null,bayar:null,tglBayar:null}};
+
 const saveDokumenPembayaran=handle(async(req,res)=>{
   const par=params(req),versi=req.body?.versi;if(!req.user?.pegawaiId)fail(403,'Akun belum terhubung ke pegawai.');if(!Number.isSafeInteger(versi)||versi<0)fail(400,'Versi dokumen tidak valid.');
-  const input=validate(req.body?.isian);
+  const input=validate(req.body?.isian),lainIds=bacaPesertaLain(req.body,par.id);
+  // Invoice bersama: jumlah peserta = peserta utama + peserta lain.
+  if(par.jenis==='invoice'&&lainIds.length)input.jumlahPeserta=String(1+lainIds.length);
   if(par.jenis==='invoice'){
     // Pembayaran saat Penyimpanan dan Total dihitung ulang di server; PPh 23 boleh diubah (mis. klien tidak memotong).
     const h=hitungInvoice(Number(input.harga),Number(input.jumlahPeserta),Number(input.diskon));
@@ -56,6 +79,7 @@ const saveDokumenPembayaran=handle(async(req,res)=>{
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('billing-peserta'),${par.id}::integer)`;
     const p=await peserta(tx,par),existing=await tx.dokumenPembayaran.findUnique({where:{pesertaTrainingId_jenis:{pesertaTrainingId:p.id,jenis:par.jenis}}});
     if((existing?.versi??0)!==versi)fail(409,'Dokumen sudah berubah. Muat ulang sebelum menyimpan.');
+    if(existing?.data?.grupUtama)fail(409,`Dokumen ini bagian dari ${par.jenis} bersama. Ubah lewat peserta utamanya (ID ${existing.data.grupUtama}).`);
     const legacy=String(par.jenis==='invoice'?p.noInvoice||'':p.noKwitansi||'').trim(),prefix=par.jenis==='invoice'?'INV':'KWT';
     let nomor=existing?.nomor||(new RegExp(`^\\d+/${prefix}/`).test(legacy)?legacy:null),nomorUnik=existing?.nomorUnik??null;
     if(!nomor){const[year,month]=input.tanggal.split('-').map(Number);
@@ -67,16 +91,34 @@ const saveDokumenPembayaran=handle(async(req,res)=>{
       await tx.counterDokumenPembayaran.upsert({where:{jenis_tahun:{jenis:par.jenis,tahun:year}},create:{jenis:par.jenis,tahun:year,nomor:next},update:{nomor:next}});
       nomor=`${String(next).padStart(4,'0')}/${prefix}/${p.jadwalTraining.jenisTraining}-${p.jadwalTraining.kodePelatihan}/${ROMAN[month-1]}/${String(year).slice(-2)}`;nomorUnik=nomor;
     }
-    const data={...input,nomor,kode:p.jadwalTraining.kodePelatihan};
+    const data={...input,nomor,kode:p.jadwalTraining.kodePelatihan,...(lainIds.length?{pesertaLainIds:lainIds}:{})};
+    const lain=lainIds.length?await tx.pesertaTraining.findMany({where:{id:{in:lainIds},noJadwal:par.noJadwal},select:{id:true,nama:true,noInvoice:true,noKwitansi:true}}):[];
+    if(lain.length!==lainIds.length)fail(400,'Sebagian peserta lain tidak terdaftar pada jadwal ini.');
+    for(const l of lain){const punya=String(l[kolomNomor(par.jenis)]||'').trim();if(punya&&punya!==nomor)fail(409,`${l.nama} sudah punya ${par.jenis} ${punya}.`);}
     if(par.jenis==='invoice')data.dibayar=String(p.bayar??0);
     const invoice=await invoiceDoc(tx,p,par.jenis);
     if(par.jenis==='kwitansi'){const base=draftLengkap(p,par.jenis,invoice);for(const field of NILAI_INVOICE)data[field]=base[field];}
     const tanggal=new Date(input.tanggal+'T00:00:00Z');
     const doc=existing?await tx.dokumenPembayaran.update({where:{id:existing.id},data:{data,tanggal,versi:{increment:1},diubahOlehId:req.user.userId}})
       :await tx.dokumenPembayaran.create({data:{pesertaTrainingId:p.id,jenis:par.jenis,nomor,nomorUnik,tanggal,data,dibuatOlehId:req.user.userId,diubahOlehId:req.user.userId}});
-    await tx.pesertaTraining.update({where:{id:p.id},data:{updateOleh:req.user.pegawaiId,...(par.jenis==='invoice'?{
-      noInvoice:nomor,tanggalInvoice:tanggal,biaya:Number(data.harga),diskon:Number(data.diskon),ppn:Number(data.ppn),hargaTotal:Number(data.total),
-    }:{noKwitansi:nomor,bayar:Number(data.dibayar),tglBayar:new Date(input.tanggal+'T00:00:00+07:00')})},});
+    // Nilai grup dibagi rata ke tiap peserta supaya status lunas per peserta tetap benar.
+    const n=1+lain.length;
+    await tx.pesertaTraining.update({where:{id:p.id},data:{updateOleh:req.user.pegawaiId,...kolomPeserta(par.jenis,data,nomor,tanggal,n,0)}});
+    const {pesertaLainIds:_,...dataAnggota}=data;
+    for(const l of lain){
+      await tx.pesertaTraining.update({where:{id:l.id},data:{updateOleh:req.user.pegawaiId,...kolomPeserta(par.jenis,data,nomor,tanggal,n,1)}});
+      // Salinan dokumen supaya halaman peserta lain mencetak dokumen yang sama.
+      const salinan={...dataAnggota,grupUtama:p.id};
+      await tx.dokumenPembayaran.upsert({where:{pesertaTrainingId_jenis:{pesertaTrainingId:l.id,jenis:par.jenis}},
+        create:{pesertaTrainingId:l.id,jenis:par.jenis,nomor,tanggal,data:salinan,dibuatOlehId:req.user.userId,diubahOlehId:req.user.userId},
+        update:{nomor,tanggal,data:salinan,versi:{increment:1},diubahOlehId:req.user.userId}});
+    }
+    // Peserta yang dikeluarkan dari grup: lepaskan nomor dan salinannya.
+    const keluar=(existing?.data?.pesertaLainIds??[]).filter(id=>!lainIds.includes(id));
+    if(keluar.length){
+      await tx.dokumenPembayaran.deleteMany({where:{pesertaTrainingId:{in:keluar},jenis:par.jenis,nomor}});
+      await tx.pesertaTraining.updateMany({where:{id:{in:keluar},[kolomNomor(par.jenis)]:nomor},data:KOSONGKAN[par.jenis]});
+    }
     return output(p,par.jenis,doc,invoice);
   });
   res.json({data:result});

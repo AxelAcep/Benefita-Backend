@@ -7,6 +7,10 @@ const { LOGO, tglEn, tglId, rentangId, muatTtd, headerPdf, footer, blokTtd } = r
 
 const prisma = require("../lib/prisma");
 
+/** Nama peserta untuk kalimat surat: "A", "A dan B", "A, B dan C". */
+const gabungNama = (nama) =>
+  nama.length <= 1 ? nama[0] ?? "" : `${nama.slice(0, -1).join(", ")} dan ${nama[nama.length - 1]}`;
+
 const getSuratKonfirmasi = async (req, res) => {
   try {
     const k = await prisma.konfirmasi.findUnique({
@@ -28,7 +32,13 @@ const getSuratKonfirmasi = async (req, res) => {
     const j = k.jadwalTraining;
     const p = k.pesertaTraining;
     const instansi = k.instansi?.company || k.instansiNama || "-";
-    const nama = k.namaPeserta || p.nama;
+    // Surat bersama: peserta lain bernomor sama di jadwal yang sama ikut disebut.
+    const saudara = await prisma.konfirmasi.findMany({
+      where: { noKonfirmasi: k.noKonfirmasi, noJadwal: k.noJadwal, id: { not: k.id } },
+      orderBy: { id: "asc" },
+      select: { namaPeserta: true },
+    });
+    const nama = gabungNama([k.namaPeserta || p.nama, ...saudara.map((s) => s.namaPeserta)]);
     const pengirim = k.dibuatOleh?.nama || "";
     const ujian = (p.ujian || "").trim().toLowerCase();
     const denganUji = ujian.includes("ujian");
@@ -136,4 +146,4 @@ const getSuratKonfirmasi = async (req, res) => {
   }
 };
 
-module.exports = { getSuratKonfirmasi };
+module.exports = { getSuratKonfirmasi, gabungNama };

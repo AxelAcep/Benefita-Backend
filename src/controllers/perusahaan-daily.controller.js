@@ -1,4 +1,5 @@
 const prisma = require("../lib/prisma");
+const { catatRecordDaily } = require("../lib/hak-akses-basi");
 const include = { pegawai: { select: { id: true, nama: true, jabatan: true, userData: true } } };
 const bad = (res, message) => res.status(400).json({ message });
 const todayWib = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -54,13 +55,18 @@ async function createDailyActivity(req, res) {
     const company = await prisma.tabPerusahaan.findUnique({ where: { noInduk: req.params.noInduk }, select: { company: true } });
     if (!company) return res.status(404).json({ message: 'Perusahaan tidak ditemukan.' });
     // Penulis diturunkan dari sesi, jangan menerima identitas pegawai dari body.
-    const user = await prisma.user.findUnique({ where: { id: req.user.userId }, select: { pegawaiId: true, pegawai: { select: { nama: true } } } });
+    const user = await prisma.user.findUnique({ where: { id: req.user.userId }, select: { pegawaiId: true, pegawai: { select: { nama: true, userData: true } } } });
     if (!user?.pegawaiId) return bad(res, 'Akun belum terhubung ke pegawai.');
-    const data = await prisma.dailyActivity.create({ data: {
-      nama: '', kontak: '', jenisTraining: '', kategori: '', inout: '', keterangan: '',
-      ...editable(req.body), perusahaanId: req.params.noInduk, pegawaiId: user.pegawaiId,
-      followUp: user.pegawai.nama, tanggal: todayWib(), perusahaan: company.company || '',
-    }, include });
+    const data = await prisma.$transaction(async (tx) => {
+      const row = await tx.dailyActivity.create({ data: {
+        nama: '', kontak: '', jenisTraining: '', kategori: '', inout: '', keterangan: '',
+        ...editable(req.body), perusahaanId: req.params.noInduk, pegawaiId: user.pegawaiId,
+        followUp: user.pegawai.nama, tanggal: todayWib(), perusahaan: company.company || '',
+      }, include });
+      // Daily me-reset hitungan Hari (tglRecord) bidang kategorinya dan bidang yang dipegang penulis.
+      await catatRecordDaily(tx, row.perusahaanId, user.pegawaiId, row.kategori, user.pegawai);
+      return row;
+    });
     return res.status(201).json({ data, message: 'Daily activity berhasil ditambahkan.' });
   } catch (error) { console.error('[daily:create]', error); return res.status(500).json({ message: 'Gagal menambahkan daily activity.' }); }
 }

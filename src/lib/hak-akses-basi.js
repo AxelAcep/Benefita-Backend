@@ -10,14 +10,21 @@ const prisma = require("./prisma");
  *   MA / MU   harus mengajukan permohonan dan menunggu admin.
  *   dipegang  tidak ditawarkan sama sekali.
  *
- * Pemegang yang tidak membuat daily activity di perusahaan itu selama 190
- * hari kehilangan aksesnya sendiri, dan bidangnya menjadi AM. Hitungannya
- * kembali ke 0 pada kejadian TERBARU di antara tiga ini (lihat tanggalDasar):
+ * Pemegang yang hitungannya melewati 190 hari kehilangan aksesnya sendiri,
+ * dan bidangnya menjadi AM.
  *
- *   - pemegang membuat daily di perusahaan itu, kategori apa pun. Surat
- *     konfirmasi termasuk, karena selalu membuat daily;
- *   - pemegang mulai memegang bidangnya;
- *   - data perusahaan diinput.
+ * Hitungan dibaca dari TabPerusahaan.tglRecord<Bidang> ("YYMMDD-NAMA"),
+ * kolom yang sama dengan sistem lama, satu per bidang (permintaan 18 Desember
+ * 2026; sebelumnya dihitung dari daily). Kolom itu diisi hari ini oleh
+ * catatRecord pada setiap pemicu:
+ *
+ *   - daily di perusahaan itu: bidang kategori daily-nya, ditambah semua
+ *     bidang yang dipegang penulisnya. Surat konfirmasi termasuk, karena
+ *     selalu membuat daily;
+ *   - pegawai mulai memegang bidang (approve, ambil langsung, atau diisi
+ *     admin);
+ *   - data perusahaan diinput (semua bidang) atau diubah (bidang yang
+ *     dipegang pengubahnya).
  *
  * Halaman Akun Perusahaan (BDO) menampilkan hitungan yang sama.
  */
@@ -52,11 +59,73 @@ const tanggalDasar = (kejadian, sekarang = new Date()) => {
   return sah.length ? new Date(Math.max(...sah)) : null;
 };
 
-/** Hari kalender WIB sejak tanggalDasar; 0 berarti baru direset hari ini. */
+/** Hari kalender WIB sejak kejadian terbaru; 0 berarti baru direset hari ini. */
 const hariTanpaDaily = (kejadian, sekarang = new Date()) => {
   const dasar = tanggalDasar(kejadian, sekarang);
   return dasar ? selisihHari(dasar, tanggalWib(sekarang)) : null;
 };
+
+const BIDANG = ["ENV", "CSR", "TSM", "EPM"];
+const KOLOM_RECORD = { ENV: "tglRecordEnv", CSR: "tglRecordCsr", TSM: "tglRecordTsm", EPM: "tglRecordEpm" };
+
+/**
+ * Tanggal dari isi tglRecord ("261203-ENI", "101101"); null bila bukan
+ * tanggal, misalnya "0000-00-00". Tahun dua digit selalu 20xx.
+ */
+const dariRecord = (teks) => {
+  const m = /^(\d{2})(\d{2})(\d{2})/.exec(String(teks ?? ""));
+  if (!m) return null;
+  const t = new Date(Date.UTC(2000 + Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  return t.getUTCMonth() === Number(m[2]) - 1 && t.getUTCDate() === Number(m[3]) ? t : null;
+};
+
+/** Hari sejak isi tglRecord; null bila kosong atau tanggalnya di masa depan. */
+const hariRecord = (teks, sekarang = new Date()) => hariTanpaDaily([dariRecord(teks)], sekarang);
+
+/**
+ * Label penulis di tglRecord: prefix pegawai (Pegawai.userData, mis. "NW").
+ * Sistem lama menulis nama panggilan ("WULAN"); pemetaannya ke prefix ada di
+ * migration-script/asap-tugas-migrate.js (ALIAS). Prefix kosong atau bukan
+ * kode orang ("ALL", "...") jatuh ke kata pertama nama.
+ */
+const labelPenulis = (penulis) => {
+  const kode = String(penulis?.userData ?? "").trim().toUpperCase();
+  if (/^[A-Z]{2,3}$/.test(kode) && kode !== "ALL") return kode;
+  const nama = typeof penulis === "string" ? penulis : penulis?.nama;
+  return String(nama ?? "").trim().split(/\s+/)[0].toUpperCase();
+};
+
+/** Isi tglRecord untuk hari ini: "YYMMDD-PREFIX", maks 20 karakter. `penulis`: { nama, userData } atau nama. */
+const isiRecord = (penulis, sekarang = new Date()) => {
+  const tgl = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta" }).format(sekarang).replaceAll("-", "").slice(2);
+  const label = labelPenulis(penulis);
+  return (label ? `${tgl}-${label}` : tgl).slice(0, 20);
+};
+
+/** Bidang yang sedang dipegang pegawai di satu perusahaan. */
+const bidangDipegang = async (db, perusahaanId, pegawaiId) => {
+  if (!perusahaanId || !pegawaiId) return [];
+  const rows = await db.hakAksesKaryawan.findMany({
+    where: { perusahaanId, pegawaiId, urutan: 0 },
+    select: { jenisAkses: true },
+  });
+  return rows.map((r) => r.jenisAkses);
+};
+
+/** Reset hitungan Hari bidang-bidang ini ke hari ini. Bidang tak dikenal diabaikan. */
+const catatRecord = async (db, perusahaanId, bidang, penulis, sekarang = new Date()) => {
+  const kolom = [...new Set(bidang)].map((b) => KOLOM_RECORD[String(b ?? "").toUpperCase()]).filter(Boolean);
+  if (!perusahaanId || kolom.length === 0) return;
+  const isi = isiRecord(penulis, sekarang);
+  await db.tabPerusahaan.updateMany({
+    where: { noInduk: perusahaanId },
+    data: Object.fromEntries(kolom.map((k) => [k, isi])),
+  });
+};
+
+/** Pemicu daily: kategori daily-nya ditambah bidang yang dipegang penulis. */
+const catatRecordDaily = async (db, perusahaanId, pegawaiId, kategori, penulis) =>
+  catatRecord(db, perusahaanId, [kategori, ...(await bidangDipegang(db, perusahaanId, pegawaiId))], penulis);
 
 /**
  * Cabut hak akses basi di satu perusahaan. Mengembalikan daftar yang dicabut
@@ -80,38 +149,25 @@ const cabutAksesBasi = async (perusahaanId, { dryRun = false, sekarang = new Dat
     select: {
       jenisAkses: true,
       pegawaiId: true,
-      tanggalDibuat: true,
       pegawai: { select: { nama: true } },
-      perusahaan: { select: { dateInput: true } },
+      perusahaan: { select: Object.fromEntries(Object.values(KOLOM_RECORD).map((k) => [k, true])) },
     },
   });
   if (pemegang.length === 0) return [];
 
   const basi = [];
   for (const akses of pemegang) {
-    const terakhir = await prisma.dailyActivity.findFirst({
-      where: { perusahaanId, pegawaiId: akses.pegawaiId },
-      orderBy: { createdAt: "desc" },
-      select: { createdAt: true },
-    });
-
-    // Belum pernah daily dan tanggal mulainya tidak diketahui (riwayat lama):
-    // dilewati, bukan ditebak. Mencabut atas dasar tanggal karangan lebih
-    // buruk daripada membiarkannya.
-    if (!terakhir && !akses.tanggalDibuat) continue;
-    const kejadian = [terakhir?.createdAt, akses.tanggalDibuat, akses.perusahaan?.dateInput];
-    const dasar = tanggalDasar(kejadian, sekarang);
-    if (!dasar) continue;
-
-    const hari = hariTanpaDaily(kejadian, sekarang);
-    if (hari <= ATURAN_HARI) continue;
+    const record = akses.perusahaan?.[KOLOM_RECORD[akses.jenisAkses]];
+    // tglRecord kosong: dilewati, bukan ditebak. Mencabut atas dasar tanggal
+    // karangan lebih buruk daripada membiarkannya.
+    const hari = hariRecord(record, sekarang);
+    if (hari === null || hari <= ATURAN_HARI) continue;
 
     basi.push({
       jenisAkses: akses.jenisAkses,
       pegawaiId: akses.pegawaiId,
       nama: akses.pegawai?.nama ?? null,
-      dariDaily: Boolean(terakhir),
-      tanggalDasar: dasar,
+      record,
       hari,
     });
   }
@@ -147,7 +203,7 @@ const cabutAksesBasi = async (perusahaanId, { dryRun = false, sekarang = new Dat
           field: `AKSES_${item.jenisAkses}`,
           dataLama: item.nama ?? "KOSONG",
           dataBaru: STATUS_BASI,
-          diubahOleh: `sistem (${item.hari} hari tanpa daily)`,
+          diubahOleh: `sistem (${item.hari} hari sejak ${item.record})`,
         },
       });
     });
@@ -165,4 +221,12 @@ module.exports = {
   selisihHari,
   tanggalDasar,
   hariTanpaDaily,
+  BIDANG,
+  KOLOM_RECORD,
+  dariRecord,
+  hariRecord,
+  isiRecord,
+  bidangDipegang,
+  catatRecord,
+  catatRecordDaily,
 };

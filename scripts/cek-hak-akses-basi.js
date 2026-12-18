@@ -11,6 +11,9 @@ const {
   dariIso,
   selisihHari,
   hariTanpaDaily,
+  dariRecord,
+  hariRecord,
+  isiRecord,
 } = require("../src/lib/hak-akses-basi");
 
 assert.strictEqual(ATURAN_HARI, 190);
@@ -48,5 +51,22 @@ assert.strictEqual(hariTanpaDaily([baru, new Date("2027-07-31T17:00:00Z")], acua
 // Hari berganti pukul 00.00 WIB (17.00 UTC), bukan 00.00 UTC.
 assert.strictEqual(
   hariTanpaDaily([new Date("2026-12-14T16:59:00Z")], new Date("2026-12-14T17:00:00Z")), 1);
+
+// tglRecord "YYMMDD-NAMA": tahun 20xx, nama diabaikan, sampah jadi null.
+assert.strictEqual(dariRecord("261203-ENI").toISOString(), "2026-12-03T00:00:00.000Z");
+assert.strictEqual(dariRecord("101101").toISOString(), "2010-11-01T00:00:00.000Z");
+assert.strictEqual(dariRecord("0000-00-00"), null);
+assert.strictEqual(dariRecord("261340-X"), null);
+assert.strictEqual(dariRecord(null), null);
+assert.strictEqual(hariRecord("261210-WULAN", acuan), 5);
+assert.strictEqual(hariRecord("270101-X", acuan), null);
+// Ditulis menurut kalender WIB: 17.00 UTC sudah hari berikutnya.
+assert.strictEqual(isiRecord({ nama: "Nuriyah Wulandari", userData: "NW" }, new Date("2026-12-14T17:00:00Z")), "261215-NW");
+// Prefix kosong atau "ALL" bukan kode orang: pakai kata pertama nama.
+assert.strictEqual(isiRecord({ nama: "Siti Nazirah", userData: "ALL" }, acuan), "261215-SITI");
+assert.strictEqual(isiRecord({ nama: "Axel Sebayang", userData: null }, acuan), "261215-AXEL");
+assert.strictEqual(isiRecord("Nuriyah Wulandari", acuan), "261215-NURIYAH");
+assert.strictEqual(isiRecord("", acuan), "261215");
+assert.strictEqual(isiRecord("Muhammad Salman Musyaffa Panjang", acuan).length <= 20, true);
 
 console.log("OK: ambang 190 hari dan status AM sesuai aturan.");

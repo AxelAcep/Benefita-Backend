@@ -2,6 +2,7 @@
 const prisma = require("../lib/prisma");
 const { izinPeserta } = require("../lib/peserta-akses");
 const { rentangId } = require("../services/surat.service");
+const { catatRecordDaily } = require("../lib/hak-akses-basi");
 
 // Daily otomatis saat surat konfirmasi disimpan, meniru sistem lama: satu
 // baris per surat, aktivitas keluar atas nama pembuat, untuk perusahaan
@@ -18,6 +19,8 @@ async function catatDailyKonfirmasi(tx, konfirmasi, jadwal, pegawaiId) {
   if (!konfirmasi.noIndukInstansi) return null;
   const tanggal = rentangId(jadwal.tglMulai ?? konfirmasi.tanggalPelatihan, jadwal.tglSelesai);
   const hariIni = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const pegawai = await tx.pegawai.findUnique({ where: { id: pegawaiId }, select: { nama: true, userData: true } });
+  await catatRecordDaily(tx, konfirmasi.noIndukInstansi, pegawaiId, DAILY_KATEGORI, pegawai);
   return tx.dailyActivity.create({
     data: {
       perusahaanId: konfirmasi.noIndukInstansi,
@@ -141,6 +144,23 @@ function bacaHarga(body) {
   return hasil;
 }
 
+/**
+ * Peserta lain yang ikut satu surat konfirmasi (perusahaan yang mau
+ * konfirmasi sekali untuk beberapa peserta). Multipart mengirim field
+ * berulang sebagai array, satu nilai sebagai string.
+ */
+function bacaPesertaLain(body, utamaId) {
+  const mentah = body?.pesertaLainIds;
+  if (mentah === undefined || mentah === "") return [];
+  const ids = [...new Set((Array.isArray(mentah) ? mentah : [mentah]).map(Number))];
+  if (ids.length > 200 || ids.some((n) => !Number.isSafeInteger(n) || n < 1 || n === utamaId)) {
+    const e = new Error("Daftar peserta lain tidak valid.");
+    e.status = 400;
+    throw e;
+  }
+  return ids;
+}
+
 function bacaLokasi(body) {
   const hasil = {};
   for (const field of ["lokasiTraining", "alamatLokasi", "kotaTraining"]) {
@@ -173,15 +193,19 @@ const createKonfirmasi = async (req, res) => {
       return res.status(401).json({ message: "User tidak ditemukan." });
     }
 
-    let harga, lokasi;
-    try { harga = bacaHarga(req.body); lokasi = bacaLokasi(req.body); } catch (e) { return res.status(400).json({ message: e.message }); }
-
     const parsedPesertaId = parseInt(pesertaTrainingId);
     if (!pesertaTrainingId || isNaN(parsedPesertaId)) {
       return res
         .status(400)
         .json({ message: "pesertaTrainingId wajib diisi." });
     }
+
+    let harga, lokasi, pesertaLainIds;
+    try {
+      harga = bacaHarga(req.body);
+      lokasi = bacaLokasi(req.body);
+      pesertaLainIds = bacaPesertaLain(req.body, parsedPesertaId);
+    } catch (e) { return res.status(400).json({ message: e.message }); }
 
     if (!metode) {
       return res
@@ -207,6 +231,27 @@ const createKonfirmasi = async (req, res) => {
         message:
           "Konfirmasi hanya dapat dibuat oleh pemilik peserta, Admin, atau Super Admin.",
       });
+    }
+
+    // Peserta lain: satu jadwal, boleh dikonfirmasi pengguna ini, dan belum
+    // punya konfirmasi sendiri. Status mereka ikut berubah lewat surat ini.
+    const pesertaLain = pesertaLainIds.length
+      ? await prisma.pesertaTraining.findMany({
+          where: { id: { in: pesertaLainIds } },
+          include: { _count: { select: { konfirmasi: true } } },
+        })
+      : [];
+    for (const id of pesertaLainIds) {
+      const lain = pesertaLain.find((p) => p.id === id);
+      if (!lain || lain.noJadwal !== peserta.noJadwal) {
+        return res.status(400).json({ message: `Peserta ${id} tidak terdaftar pada jadwal ini.` });
+      }
+      if (lain._count.konfirmasi > 0) {
+        return res.status(409).json({ message: `${lain.nama} sudah punya konfirmasi sendiri.` });
+      }
+      if (!(await izinPeserta(req.user, lain)).bolehKonfirmasi) {
+        return res.status(403).json({ message: `Anda tidak berhak mengonfirmasi ${lain.nama}.` });
+      }
     }
 
     const resolvedInstansi = await resolveInstansi(
@@ -260,6 +305,38 @@ const createKonfirmasi = async (req, res) => {
             },
           });
 
+          // Satu nomor dan satu berkas untuk semua: tiap peserta lain dapat
+          // baris konfirmasi sendiri bernomor sama (nomorUnik hanya milik
+          // baris utama), supaya status dan riwayatnya tetap per peserta.
+          for (const lain of pesertaLain) {
+            await tx.konfirmasi.create({
+              data: {
+                noKonfirmasi,
+                tanggalKonfirmasi: created.tanggalKonfirmasi,
+                tanggalPelatihan: created.tanggalPelatihan,
+                metode: created.metode,
+                lokasiTraining: created.lokasiTraining,
+                alamatLokasi: created.alamatLokasi,
+                kotaTraining: created.kotaTraining,
+                kepada: created.kepada,
+                kodePelatihan: created.kodePelatihan,
+                namaPeserta: lain.nama,
+                jabatan: lain.jabatan ?? null,
+                kontak: lain.noHp ?? lain.noTelp ?? null,
+                filePath,
+                ...(await resolveInstansi(lain.noIndukPerusahaan ?? lain.instansi)),
+                noJadwal: lain.noJadwal,
+                pesertaTrainingId: lain.id,
+                dibuatOlehId: pegawaiId,
+              },
+            });
+            await tx.pesertaTraining.update({
+              where: { id: lain.id },
+              data: { konfirmasiOleh: pegawaiId, konTgl: created.tanggalKonfirmasi, ...harga },
+            });
+          }
+
+          // Daily tetap satu per surat.
           await catatDailyKonfirmasi(tx, created, peserta.jadwalTraining, pegawaiId);
 
           return created;
@@ -431,8 +508,31 @@ const updateKonfirmasi = async (req, res) => {
 
     const filePath = req.file?.path ?? existing.filePath;
 
+    // Surat bersama (peserta lain bernomor sama): metode, lokasi, tanggal,
+    // kepada, berkas, dan harga ikut diubah untuk semuanya.
+    const saudara = await prisma.konfirmasi.findMany({
+      where: { noKonfirmasi: existing.noKonfirmasi, noJadwal: existing.noJadwal, id: { not: parsedId } },
+      select: { id: true, pesertaTrainingId: true },
+    });
+
     if (Object.keys(harga).length) {
-      await prisma.pesertaTraining.update({ where: { id: existing.pesertaTrainingId }, data: harga });
+      await prisma.pesertaTraining.updateMany({
+        where: { id: { in: [existing.pesertaTrainingId, ...saudara.map((k) => k.pesertaTrainingId)] } },
+        data: harga,
+      });
+    }
+
+    if (saudara.length) {
+      await prisma.konfirmasi.updateMany({
+        where: { id: { in: saudara.map((k) => k.id) } },
+        data: {
+          metode: metode ?? existing.metode,
+          ...lokasi,
+          tanggalPelatihan: tanggalPelatihan ? new Date(tanggalPelatihan) : existing.tanggalPelatihan,
+          kepada: kepada ?? existing.kepada,
+          filePath,
+        },
+      });
     }
 
     const data = await prisma.konfirmasi.update({

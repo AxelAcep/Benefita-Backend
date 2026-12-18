@@ -1,6 +1,6 @@
 const { Prisma } = require("@prisma/client");
 const prisma = require("../lib/prisma");
-const { hariTanpaDaily } = require("../lib/hak-akses-basi");
+const { hariRecord, KOLOM_RECORD } = require("../lib/hak-akses-basi");
 const AKUN = { ENV: "acc", CSR: "accCsr", TSM: "accTsm", EPM: "accEpm" };
 const wibDate = (value = new Date()) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta" }).format(value);
 
@@ -90,74 +90,57 @@ async function getAkunPerusahaan(req, res) {
     const saringJenis = jenisInstansi ? Prisma.sql`AND p."jenisInstansi" = ${jenisInstansi}` : Prisma.empty;
     const where = Prisma.sql`(p."0NO_INDUK" ILIKE ${q} OR p."1COMPANY" ILIKE ${q}) ${saringAkun} ${saringJenis}`;
 
-    // Tanggal WIB dari kolom waktu UTC; tanggal masa depan (salah ketik) jadi NULL.
-    const hariIni = wibDate();
-    const tglSah = (kolom) => {
-      const tgl = Prisma.sql`(${kolom} AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Jakarta')::date`;
-      return Prisma.sql`CASE WHEN ${tgl} <= ${hariIni}::date THEN ${tgl} END`;
-    };
+    // Urut Hari kategori terpilih dari tglRecord ("YYMMDD-NAMA"): 0 dulu,
+    // terbesar di bawah, tanpa hitungan paling akhir. YYMMDD 20xx terurut
+    // sebagai teks; isi yang bukan tanggal atau di masa depan jadi NULL.
+    // Aturannya sama dengan hariRecord; ubah keduanya bersamaan.
+    const kolomRecord = Prisma.raw(`p."${KOLOM_RECORD[kategori]}"`);
+    const hariIni = wibDate().replaceAll("-", "").slice(2);
+    const urutRecord = Prisma.sql`CASE WHEN ${kolomRecord} ~ '^[0-9]{2}(0[1-9]|1[0-2])(0[1-9]|[12][0-9]|3[01])'
+      AND LEFT(${kolomRecord}, 6) <= ${hariIni} THEN LEFT(${kolomRecord}, 6) END`;
 
     const [totals, rows] = await prisma.$transaction([
       prisma.$queryRaw`SELECT COUNT(*)::int AS total FROM "benefita"."TabPerusahaan" p WHERE ${where}`,
       prisma.$queryRaw`SELECT p."0NO_INDUK" AS "noInduk", COALESCE(p."1COMPANY", p."0NO_INDUK") AS perusahaan,
-          p."jenisInstansi", p."alamatWaktu" AS waktu, p."bdoAction" AS action, p."dateInput",
+          p."jenisInstansi", p."alamatWaktu" AS waktu, p."bdoAction" AS action,
+          p."tglRecordEnv", p."tglRecordCsr", p."tglRecordTsm", p."tglRecordEpm",
           EXISTS (SELECT 1 FROM "benefita"."contact_person_perusahaan" c
             WHERE c."KODE_PERUSAHAAN" = p."0NO_INDUK" AND NULLIF(BTRIM(c."HP"), '') IS NOT NULL AND BTRIM(c."HP") <> '-') AS "punyaHp"
         FROM "benefita"."TabPerusahaan" p
-        -- Urut Hari kategori terpilih: 0 dulu, terbesar di bawah, tanpa hitungan paling akhir.
-        -- Aturannya sama dengan hariTanpaDaily di bawah; ubah keduanya bersamaan.
-        LEFT JOIN (SELECT d."PERUSAHAAN_ID", MAX(d.created_at) AS terakhir FROM "benefita"."daily_activity" d
-          WHERE d."KATEGORI" = ${kategori} GROUP BY d."PERUSAHAAN_ID") k ON k."PERUSAHAAN_ID" = p."0NO_INDUK"
-        LEFT JOIN (
-          SELECT h."perusahaanId", MAX(${tglSah(Prisma.sql`h."tanggalDibuat"`)}) AS pegang, MAX(${tglSah(Prisma.sql`d.terakhir`)}) AS daily
-          FROM "benefita"."HakAksesKaryawan" h
-          LEFT JOIN (SELECT "PERUSAHAAN_ID", "PEGAWAI_ID", MAX(created_at) AS terakhir FROM "benefita"."daily_activity"
-            WHERE "PEGAWAI_ID" IS NOT NULL GROUP BY 1, 2) d ON d."PERUSAHAAN_ID" = h."perusahaanId" AND d."PEGAWAI_ID" = h."pegawaiId"
-          WHERE h."jenisAkses" = ${kategori} AND h."urutan" = 0 AND h."pegawaiId" IS NOT NULL
-          GROUP BY h."perusahaanId") a ON a."perusahaanId" = p."0NO_INDUK"
         WHERE ${where}
-        ORDER BY GREATEST(${tglSah(Prisma.sql`p."dateInput"`)}, a.pegang, a.daily,
-            CASE WHEN a."perusahaanId" IS NULL THEN ${tglSah(Prisma.sql`k.terakhir`)} END) DESC NULLS LAST,
-          k.terakhir DESC NULLS LAST, p."0NO_INDUK" ASC LIMIT ${p.limit} OFFSET ${p.offset}`,
+        ORDER BY ${urutRecord} DESC NULLS LAST, p."0NO_INDUK" ASC LIMIT ${p.limit} OFFSET ${p.offset}`,
     ], { isolationLevel: "RepeatableRead" });
 
     const ids = rows.map((r) => r.noInduk);
-    const [contacts, dailyPegawai, akses] = ids.length ? await Promise.all([
+    const [contacts, akses] = ids.length ? await Promise.all([
       prisma.dailyActivity.groupBy({
         by: ["perusahaanId", "kategori"],
         where: { perusahaanId: { in: ids }, kategori: { in: Object.keys(AKUN) } },
         _max: { createdAt: true },
       }),
-      // Daily terakhir tiap pegawai, semua kategori: penentu Hari pemegang.
-      prisma.dailyActivity.groupBy({
-        by: ["perusahaanId", "pegawaiId"],
-        where: { perusahaanId: { in: ids }, pegawaiId: { not: null } },
-        _max: { createdAt: true },
-      }),
       prisma.hakAksesKaryawan.findMany({
         // Pemilik akun = pemegang sekarang. Riwayat lama tidak ditampilkan.
         where: { perusahaanId: { in: ids }, urutan: 0 },
-        select: { perusahaanId: true, jenisAkses: true, status: true, kodePegawai: true, pegawaiId: true, tanggalDibuat: true, pegawai: { select: { nama: true } } },
+        select: { perusahaanId: true, jenisAkses: true, status: true, kodePegawai: true, pegawai: { select: { nama: true } } },
       }),
-    ]) : [[], [], []];
+    ]) : [[], []];
 
     const last = new Map(contacts.map((r) => [`${r.perusahaanId}:${r.kategori}`, r._max.createdAt]));
-    const lastPegawai = new Map(dailyPegawai.map((r) => [`${r.perusahaanId}:${r.pegawaiId}`, r._max.createdAt]));
     // perusahaan:jenis -> { nama: [...], status }
     const pemilik = new Map();
     for (const a of akses) {
       const k = `${a.perusahaanId}:${a.jenisAkses}`;
-      if (!pemilik.has(k)) pemilik.set(k, { nama: [], status: null, reset: [] });
+      if (!pemilik.has(k)) pemilik.set(k, { nama: [], status: null });
       const v = pemilik.get(k);
       // Nama lengkap dikirim; frontend menampilkan prefix-nya. Pemegang lama
       // tanpa Pegawai dikirim kodenya (mis. "RA").
       if (a.pegawai?.nama) v.nama.push(a.pegawai.nama);
       else if (a.kodePegawai) v.nama.push(a.kodePegawai);
       v.status ??= a.status;
-      if (a.pegawaiId) v.reset.push(lastPegawai.get(`${a.perusahaanId}:${a.pegawaiId}`), a.tanggalDibuat);
     }
 
-    const data = rows.map(({ punyaHp, dateInput, ...row }) => {
+    const data = rows.map(({ punyaHp, tglRecordEnv, tglRecordCsr, tglRecordTsm, tglRecordEpm, ...row }) => {
+      const record = { ENV: tglRecordEnv, CSR: tglRecordCsr, TSM: tglRecordTsm, EPM: tglRecordEpm };
       const result = { ...row, hp: punyaHp ? "Ada" : null };
       for (const field of Object.keys(AKUN)) {
         const date = last.get(`${row.noInduk}:${field}`), suffix = field === "ENV" ? "Env" : field[0] + field.slice(1).toLowerCase();
@@ -165,11 +148,7 @@ async function getAkunPerusahaan(req, res) {
         result[`acc${suffix}`] = v?.nama.length ? v.nama.sort().join(", ") : null;
         result[`status${suffix}`] = v?.status ?? null;
         result[`diKontakTerakhir${suffix}`] = date ? new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", dateStyle: "medium" }).format(date) : null;
-        result[field === "ENV" ? "enviro" : field.toLowerCase()] =
-          // Ada pemegang: daily miliknya atau tanggal ia mulai memegang.
-          // Tanpa pemegang: kontak terakhir bidang itu. Input perusahaan
-          // berlaku untuk keduanya.
-          hariTanpaDaily([...(v?.reset.length ? v.reset : [date]), dateInput]);
+        result[field === "ENV" ? "enviro" : field.toLowerCase()] = hariRecord(record[field]);
       }
       return result;
     });
